@@ -1,0 +1,156 @@
+[
+ {
+  "variant": "bram",
+  "testbench_protocol_checks": true,
+  "calls": [
+   {
+    "prompt": 1,
+    "mode": 0,
+    "flags": 1,
+    "tokens": [
+     404,
+     15,
+     3,
+     251
+    ],
+    "reference": [
+     404,
+     15,
+     3,
+     251
+    ],
+    "checks": {
+     "magic": true,
+     "status_ok": true,
+     "n_out": true,
+     "mode_echo": true,
+     "tokens_match_reference": true,
+     "token_cycles_increasing": true,
+     "kv_words_wr": true,
+     "kv_words_rd": true,
+     "kv_logical_wr": true,
+     "padding_zero": true,
+     "guard_beat_untouched": true,
+     "load_cycles": true
+    },
+    "c_kernel": 378973,
+    "c_load": 59706,
+    "c_total": 319248,
+    "kv_rd_stall": 2664
+   },
+   {
+    "prompt": 5,
+    "mode": 3,
+    "flags": 0,
+    "tokens": [
+     32,
+     869,
+     666,
+     108
+    ],
+    "reference": [
+     32,
+     869,
+     666,
+     108
+    ],
+    "checks": {
+     "magic": true,
+     "status_ok": true,
+     "n_out": true,
+     "mode_echo": true,
+     "tokens_match_reference": true,
+     "token_cycles_increasing": true,
+     "kv_words_wr": true,
+     "kv_words_rd": true,
+     "kv_logical_wr": true,
+     "padding_zero": true,
+     "guard_beat_untouched": true,
+     "load_cycles": true
+    },
+    "c_kernel": 323135,
+    "c_load": 10,
+    "c_total": 323104,
+    "kv_rd_stall": 904
+   }
+  ],
+  "pass": true
+ },
+ {
+  "variant": "hbm",
+  "testbench_protocol_checks": true,
+  "calls": [
+   {
+    "prompt": 1,
+    "mode": 2,
+    "flags": 1,
+    "tokens": [
+     404,
+     94,
+     1129,
+     93
+    ],
+    "reference": [
+     404,
+     94,
+     1129,
+     93
+    ],
+    "checks": {
+     "magic": true,
+     "status_ok": true,
+     "n_out": true,
+     "mode_echo": true,
+     "tokens_match_reference": true,
+     "token_cycles_increasing": true,
+     "kv_words_wr": true,
+     "kv_words_rd": true,
+     "kv_logical_wr": true,
+     "padding_zero": true,
+     "guard_beat_untouched": true,
+     "load_cycles": true
+    },
+    "c_kernel": 391975,
+    "c_load": 59706,
+    "c_total": 332247,
+    "kv_rd_stall": 9880
+   },
+   {
+    "prompt": 5,
+    "mode": 5,
+    "flags": 0,
+    "tokens": [
+     32,
+     676,
+     2795,
+     424
+    ],
+    "reference": [
+     32,
+     676,
+     2795,
+     424
+    ],
+    "checks": {
+     "magic": true,
+     "status_ok": true,
+     "n_out": true,
+     "mode_echo": true,
+     "tokens_match_reference": true,
+     "token_cycles_increasing": true,
+     "kv_words_wr": true,
+     "kv_words_rd": true,
+     "kv_logical_wr": true,
+     "padding_zero": true,
+     "guard_beat_untouched": true,
+     "load_cycles": true
+    },
+    "c_kernel": 332781,
+    "c_load": 11,
+    "c_total": 332751,
+    "kv_rd_stall": 10240
+   }
+  ],
+  "pass": true
+ }
+]

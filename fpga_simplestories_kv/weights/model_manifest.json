@@ -1,0 +1,38 @@
+{
+  "repo": "SimpleStories/SimpleStories-V2-1.25M",
+  "revision": "2f445183fbfc45753adb1f9444f81bbdddde9b84",
+  "files": {
+    ".gitattributes": {
+      "bytes": 1519,
+      "sha256": "11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361"
+    },
+    "README.md": {
+      "bytes": 2625,
+      "sha256": "507456c006cbc3ddbc4b813704c46c4ab80662d42f035bc6e3db9c0f03c94f2b"
+    },
+    "config.json": {
+      "bytes": 668,
+      "sha256": "f8f15b893ede4dc0bd20c9e601fdf4bf815ea923bdbc34a3baf1e898e629c6bb"
+    },
+    "generation_config.json": {
+      "bytes": 111,
+      "sha256": "6b7f2d929a9182a4eac4d2f6495e25fd908808381c531051f8202a0f7a608832"
+    },
+    "model.safetensors": {
+      "bytes": 4947920,
+      "sha256": "4d7b846d32e636c70ed3a342ec53775d10d56b404c357865a75eb2dce0b78f94"
+    },
+    "special_tokens_map.json": {
+      "bytes": 75,
+      "sha256": "f2a009c988c79b451ac4d518525849cf93f9d017fd52acf4b892652c0186b923"
+    },
+    "tokenizer.json": {
+      "bytes": 86463,
+      "sha256": "01b6553da99789d461cec48eed624684a803f259a5177616a67f7391700acf51"
+    },
+    "tokenizer_config.json": {
+      "bytes": 587,
+      "sha256": "9d32dcb8457613e2dab376656eec6495a6e19fb0408859fb3a979cf42fed85f0"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+[
+ {
+  "SYNTHETIC_DATA": true,
+  "memory": "AXI model, 80-cycle read latency",
+  "mode": 0,
+  "mode_name": "INT16",
+  "n_ctx": 512,
+  "output_bitexact": true,
+  "attn_cycles": 4376,
+  "kpass_cycles": 2134,
+  "vpass_cycles": 2133,
+  "fill_cycles": 20950,
+  "append_cycles_per_vector": 17.458984375,
+  "kv_bytes_rd": 65536,
+  "kv_rd_bursts": 976,
+  "kv_logical_rd": 65536,
+  "kv_rd_stall": 3239,
+  "kv_phys_bytes": 2097152,
+  "sim_seconds": 2.2
+ },
+ {
+  "SYNTHETIC_DATA": true,
+  "memory": "BRAM (on-chip)",
+  "mode": 0,
+  "mode_name": "INT16",
+  "n_ctx": 512,
+  "output_bitexact": true,
+  "attn_cycles": 4216,
+  "kpass_cycles": 2054,
+  "vpass_cycles": 2053,
+  "fill_cycles": 10240,
+  "append_cycles_per_vector": 7.0,
+  "kv_bytes_rd": 65536,
+  "kv_rd_bursts": 1022,
+  "kv_logical_rd": 65536,
+  "kv_rd_stall": 3079,
+  "kv_phys_bytes": 2097152,
+  "sim_seconds": 2.0
+ }
+]

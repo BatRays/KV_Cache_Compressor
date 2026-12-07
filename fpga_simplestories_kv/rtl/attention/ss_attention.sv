@@ -1,0 +1,204 @@
+// ss_attention: causal grouped-query attention for ONE key/value head and the
+// G = 2 query heads that share it (Llama GQA: q head h uses kv head h / 2).
+//
+// Pass 1 (keys):   for t < n_ctx:  z_h[t]  = q_h . k[t]                    Q.(F_Q+F_K)
+//                                  z2_h[t] = rsr(z_h[t] * SCORE_MS, SCORE_SS)  log2 domain Q.F_Z
+//                  (1/sqrt(head_dim) and log2(e) folded into SCORE_MS), running max.
+// Pass 2 (values): p_h[t] = 2^-(max_h - z2_h[t])  via EXP2 LUT + shift     UQ1.15
+//                  P_h += p_h[t];  acc_h[d] += p_h[t] * v[t][d]
+// Output:          inv_h = floor(2^40 / P_h)  (sequential divider)
+//                  o_h[d] = sat16(rsr(acc_h[d] * inv_h, 40))                Q.F_V
+//
+// The causal mask is implicit: only positions 0..n_ctx-1 (<= current) exist in the
+// cache stream. K and V vectors arrive from the KV-cache reader/decompressor as a
+// valid/ready stream of 32 x int16; one vector per cycle is accepted.
+module ss_attention #(
+  parameter int CTX      = 512,           // maximum context (score RAM depth)
+  parameter     EXP_INIT = "exp2_lut.hex"
+) (
+  input  logic                   clk,
+  input  logic                   rst,
+  input  logic                   start,
+  input  logic [$clog2(CTX):0]   n_ctx,
+  input  logic [32*16-1:0]       q0,          // query head 2g   (post-RoPE)
+  input  logic [32*16-1:0]       q1,          // query head 2g+1 (post-RoPE)
+  output logic                   busy,
+  output logic                   done,
+  // cache stream request (to the KV-cache controller)
+  output logic                   kv_req,      // 1-cycle pulse
+  output logic                   kv_kind,     // 0 = keys, 1 = values
+  input  logic                   kv_valid,
+  output logic                   kv_ready,
+  input  logic [32*16-1:0]       kv_vec,
+  // result stream: idx = h*32 + d
+  output logic                   o_valid,
+  output logic [5:0]             o_idx,
+  output logic signed [15:0]     o_val,
+  // profiling
+  output logic [31:0]            cnt_kpass,
+  output logic [31:0]            cnt_vpass
+);
+`include "ss_params.svh"
+`include "ss_func.svh"
+  localparam int TW  = $clog2(CTX) + 1;
+  localparam int PW  = 16 + TW;                 // width of P (sum of p <= CTX * 2^15)
+  localparam int AW  = 32 + TW;                 // width of acc
+
+  localparam logic [2:0] S_IDLE = 0, S_K = 1, S_KDRAIN = 2, S_V = 3, S_DIV = 4, S_OUT = 5;
+  logic [2:0] st;
+
+  // exp2 LUT (distributed ROM, asynchronous read)
+  logic [15:0] exp_lut [0:255];
+  initial $readmemh(EXP_INIT, exp_lut);
+
+  // score RAM: {z2_1, z2_0}
+  logic                  s_we;
+  logic [TW-2:0]         s_waddr, s_raddr;
+  logic [63:0]           s_wdata, s_rdata;
+  ss_ram #(.W(64), .DEPTH(CTX)) u_scores (
+    .clk(clk), .we(s_we), .waddr(s_waddr), .wdata(s_wdata), .re(1'b1), .raddr(s_raddr), .rdata(s_rdata));
+
+  logic [TW-1:0] t_in;                          // vectors accepted in the current pass
+  logic signed [31:0] zmax0, zmax1;
+
+  // ------------------------------------------------------------- pass 1 --
+  logic signed [47:0] dot0, dot1;
+  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot0 (.a(q0), .b(kv_vec), .y(dot0));
+  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot1 (.a(q1), .b(kv_vec), .y(dot1));
+  logic k1_v; logic [TW-1:0] k1_t; logic signed [47:0] k1_z0, k1_z1;
+  logic signed [63:0] zs0, zs1;
+  logic signed [31:0] z20, z21;
+  always @* begin
+    zs0 = $signed(k1_z0) * $signed(SCORE_MS);
+    zs1 = $signed(k1_z1) * $signed(SCORE_MS);
+    z20 = 32'(rsr64(zs0, 7'(SCORE_SS)));
+    z21 = 32'(rsr64(zs1, 7'(SCORE_SS)));
+  end
+  assign s_we    = k1_v;
+  assign s_waddr = k1_t[TW-2:0];
+  assign s_wdata = {z21, z20};
+
+  // ------------------------------------------------------------- pass 2 --
+  // p generator: reads scores sequentially, pushes {p1, p0} into a 4-deep FIFO
+  logic [TW-1:0] g_t;           // next score address to issue
+  logic          g_inflight;    // read issued last cycle
+  logic [16:0]   fifo_p0 [0:3], fifo_p1 [0:3];
+  logic [1:0]    f_wp, f_rp;
+  logic [2:0]    f_cnt;
+  function automatic logic [16:0] exp2neg(input logic signed [31:0] zmax, input logic signed [31:0] z);
+    logic [31:0] dd; logic [23:0] ip; logic [7:0] f; logic [16:0] l;
+    begin
+      dd = zmax - z; ip = dd[31:8]; f = dd[7:0]; l = {1'b0, exp_lut[f]};
+      if (ip >= 16)      exp2neg = '0;
+      else if (ip == 0)  exp2neg = l;
+      else               exp2neg = (l + (17'd1 << (ip[3:0] - 1))) >> ip[3:0];
+    end
+  endfunction
+  logic [16:0] gp0, gp1;
+  always @* begin
+    gp0 = exp2neg(zmax0, $signed(s_rdata[31:0]));
+    gp1 = exp2neg(zmax1, $signed(s_rdata[63:32]));
+  end
+  logic g_issue;
+  assign g_issue = (st == S_V) && (g_t < n_ctx) && ({1'b0, f_cnt} + {3'd0, g_inflight} < 4'd3);
+  assign s_raddr = g_t[TW-2:0];
+
+  // consumer
+  assign kv_ready = (st == S_K) || (st == S_V && f_cnt != 0);
+  logic v_fire;
+  assign v_fire = (st == S_V) && kv_valid && (f_cnt != 0);
+  logic [16:0] cp0, cp1;
+  assign cp0 = fifo_p0[f_rp];
+  assign cp1 = fifo_p1[f_rp];
+  logic signed [AW-1:0] acc0 [0:31], acc1 [0:31];
+  logic [PW-1:0] P0, P1;
+
+  // ------------------------------------------------------------ dividers --
+  logic div_start, div_done0, div_done1, div_busy0, div_busy1;
+  logic [40:0] inv0, inv1;
+  ss_divu #(.NW(41), .DW(PW)) u_div0 (.clk(clk), .rst(rst), .start(div_start), .n(41'h100_0000_0000),
+    .d(P0), .busy(div_busy0), .done(div_done0), .q(inv0));
+  ss_divu #(.NW(41), .DW(PW)) u_div1 (.clk(clk), .rst(rst), .start(div_start), .n(41'h100_0000_0000),
+    .d(P1), .busy(div_busy1), .done(div_done1), .q(inv1));
+
+  // ------------------------------------------------------------- output --
+  logic [6:0] oi;
+  logic signed [63:0] oprod;
+  always @* begin
+    if (oi[5]) oprod = $signed(acc1[oi[4:0]]) * $signed({1'b0, inv1[26:0]});
+    else       oprod = $signed(acc0[oi[4:0]]) * $signed({1'b0, inv0[26:0]});
+  end
+
+  assign busy = (st != S_IDLE);
+
+  always_ff @(posedge clk) begin
+    done    <= 1'b0;
+    kv_req  <= 1'b0;
+    o_valid <= 1'b0;
+    div_start <= 1'b0;
+    k1_v    <= 1'b0;
+    if (rst) begin
+      st <= S_IDLE; cnt_kpass <= '0; cnt_vpass <= '0;
+    end else begin
+      case (st)
+        S_IDLE: if (start) begin
+          st <= S_K; kv_req <= 1'b1; kv_kind <= 1'b0; t_in <= '0;
+        end
+        // ---- pass 1: keys ----
+        S_K: begin
+          cnt_kpass <= cnt_kpass + 1'b1;
+          if (kv_valid) begin
+            k1_v <= 1'b1; k1_t <= t_in; k1_z0 <= dot0; k1_z1 <= dot1;
+            t_in <= t_in + 1'b1;
+            if (t_in == n_ctx - 1) st <= S_KDRAIN;
+          end
+        end
+        S_KDRAIN: begin                       // last score written this cycle
+          cnt_kpass <= cnt_kpass + 1'b1;
+          st <= S_V; kv_req <= 1'b1; kv_kind <= 1'b1; t_in <= '0;
+          g_t <= '0; g_inflight <= 1'b0; f_wp <= '0; f_rp <= '0; f_cnt <= '0;
+          P0 <= '0; P1 <= '0;
+          for (int d = 0; d < 32; d++) begin acc0[d] <= '0; acc1[d] <= '0; end
+        end
+        // ---- pass 2: values ----
+        S_V: begin
+          cnt_vpass <= cnt_vpass + 1'b1;
+          // generator
+          g_inflight <= g_issue;
+          if (g_issue) g_t <= g_t + 1'b1;
+          if (g_inflight) begin
+            fifo_p0[f_wp] <= gp0; fifo_p1[f_wp] <= gp1; f_wp <= f_wp + 1'b1;
+          end
+          // consumer
+          if (v_fire) begin
+            f_rp <= f_rp + 1'b1;
+            P0 <= P0 + PW'(cp0); P1 <= P1 + PW'(cp1);
+            for (int d = 0; d < 32; d++) begin
+              acc0[d] <= acc0[d] + $signed({1'b0, cp0}) * $signed(kv_vec[d*16 +: 16]);
+              acc1[d] <= acc1[d] + $signed({1'b0, cp1}) * $signed(kv_vec[d*16 +: 16]);
+            end
+            t_in <= t_in + 1'b1;
+            if (t_in == n_ctx - 1) begin st <= S_DIV; div_start <= 1'b1; end
+          end
+          f_cnt <= f_cnt + {2'd0, g_inflight} - {2'd0, v_fire};
+        end
+        S_DIV: if (div_done0) begin st <= S_OUT; oi <= '0; end
+        S_OUT: begin
+          o_valid <= 1'b1; o_idx <= oi[5:0];
+          o_val   <= sat16(rsr64(oprod, 7'(INV_SHIFT)));
+          oi <= oi + 1'b1;
+          if (oi == 63) begin st <= S_IDLE; done <= 1'b1; end
+        end
+        default: st <= S_IDLE;
+      endcase
+      // pass-1 score pipeline stage 2 (runs one cycle behind acceptance)
+      if (k1_v) begin
+        if (k1_t == 0) begin zmax0 <= z20; zmax1 <= z21; end
+        else begin
+          if (z20 > zmax0) zmax0 <= z20;
+          if (z21 > zmax1) zmax1 <= z21;
+        end
+      end
+    end
+  end
+endmodule

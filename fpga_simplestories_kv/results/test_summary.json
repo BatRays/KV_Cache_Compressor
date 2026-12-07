@@ -1,0 +1,333 @@
+{
+  "unit": [
+    {
+      "test": "divu",
+      "pass": true,
+      "checks": "RESULT PASS divu 307/307",
+      "seconds": 0.2
+    },
+    {
+      "test": "dot32_loop",
+      "pass": true,
+      "checks": "RESULT PASS dot32_loop 4000/4000",
+      "seconds": 1.8
+    },
+    {
+      "test": "dot32_tree",
+      "pass": true,
+      "checks": "RESULT PASS dot32_tree 4000/4000",
+      "seconds": 2.4
+    },
+    {
+      "test": "mvu",
+      "pass": true,
+      "checks": "RESULT PASS mvu 241/241",
+      "seconds": 0.3
+    },
+    {
+      "test": "rmsnorm",
+      "pass": true,
+      "checks": "RESULT PASS rmsnorm 1542/1542",
+      "seconds": 0.1
+    },
+    {
+      "test": "rope",
+      "pass": true,
+      "checks": "RESULT PASS rope 960/960",
+      "seconds": 0.1
+    },
+    {
+      "test": "swiglu",
+      "pass": true,
+      "checks": "RESULT PASS swiglu 1023/1023",
+      "seconds": 0.1
+    },
+    {
+      "test": "attention",
+      "pass": true,
+      "checks": "RESULT PASS attention 320/320",
+      "seconds": 0.9
+    },
+    {
+      "test": "kv_codec",
+      "pass": true,
+      "checks": "RESULT PASS kv_codec 4760/4760",
+      "seconds": 1.1
+    },
+    {
+      "test": "kv_cache_m0",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode0 24902/24902",
+      "seconds": 1.7
+    },
+    {
+      "test": "kv_cache_m1",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode1 22982/22982",
+      "seconds": 7.2
+    },
+    {
+      "test": "kv_cache_m2",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode2 21958/21958",
+      "seconds": 6.4
+    },
+    {
+      "test": "kv_cache_m3",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode3 22342/22342",
+      "seconds": 6.7
+    },
+    {
+      "test": "kv_cache_m4",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode4 21894/21894",
+      "seconds": 1.6
+    },
+    {
+      "test": "kv_cache_m5",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode5 22470/22470",
+      "seconds": 6.7
+    },
+    {
+      "test": "kv_cache_m6",
+      "pass": true,
+      "checks": "RESULT PASS kv_cache_mode6 22470/22470",
+      "seconds": 6.4
+    }
+  ],
+  "integration": [
+    {
+      "test": "bitexact_p1_m0",
+      "pass": true,
+      "detail": "tokens = ref [404, 15, 3, 251, 280, 164, 714, 30]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m1",
+      "pass": true,
+      "detail": "tokens = ref [404, 15, 3, 251, 280, 164, 714, 30]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m2",
+      "pass": true,
+      "detail": "tokens = ref [404, 94, 1129, 93, 1073, 15, 443, 13]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m3",
+      "pass": true,
+      "detail": "tokens = ref [404, 15, 3, 251, 242, 120, 30, 3]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m4",
+      "pass": true,
+      "detail": "tokens = ref [404, 15, 111, 828, 540, 85, 1051, 13]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m5",
+      "pass": true,
+      "detail": "tokens = ref [404, 15, 3, 251, 242, 120, 30, 3]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p1_m6",
+      "pass": true,
+      "detail": "tokens = ref [404, 94, 1129, 93, 436, 85, 382, 15]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m0",
+      "pass": true,
+      "detail": "tokens = ref [32, 869, 666, 15, 120, 127, 342, 94]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m1",
+      "pass": true,
+      "detail": "tokens = ref [32, 869, 666, 15, 120, 127, 342, 94]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m2",
+      "pass": true,
+      "detail": "tokens = ref [32, 676, 13, 676, 2217, 15, 106, 165]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m3",
+      "pass": true,
+      "detail": "tokens = ref [32, 869, 666, 108, 85, 839, 15, 120]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m4",
+      "pass": true,
+      "detail": "tokens = ref [32, 289, 312, 424, 15, 424, 13, 106]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m5",
+      "pass": true,
+      "detail": "tokens = ref [32, 676, 2795, 424, 15, 120, 127, 32]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p5_m6",
+      "pass": true,
+      "detail": "tokens = ref [32, 676, 2795, 2, 3, 259, 242, 85]; trace 497/497; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m0",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 609, 93, 388, 1375, 94, 388]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m1",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 609, 93, 388, 1375, 94, 388]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m2",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 165, 32, 417, 736, 94, 32]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m3",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 165, 32, 590, 13, 32, 590]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m4",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 609, 93, 388, 1375, 94, 386]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m5",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 165, 32, 417, 736, 94, 32]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "bitexact_p0_m6",
+      "pass": true,
+      "detail": "tokens = ref [15, 106, 609, 93, 388, 1375, 94, 388]; trace 719/719; kv image exact"
+    },
+    {
+      "test": "history_sensitivity_first_token",
+      "pass": true,
+      "detail": "last-position embedding identical=True; differing attention outputs per layer {0: 79, 1: 126, 2: 128, 3: 128}; tokens A=[1472] (ref [1472]) B=[346] (ref [346])"
+    },
+    {
+      "test": "reset_between_sequences_mode0",
+      "pass": true,
+      "detail": "seq1 [32, 869, 666, 15] (ref [32, 869, 666, 15]); seq2 [229, 32, 346, 13] (ref [229, 32, 346, 13])"
+    },
+    {
+      "test": "reset_between_sequences_mode2",
+      "pass": true,
+      "detail": "seq1 [32, 676, 13, 676] (ref [32, 676, 13, 676]); seq2 [876, 32, 929, 342] (ref [876, 32, 929, 342])"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m0",
+      "pass": true,
+      "detail": "rtl wr/rd words 832/5824 vs analytic 832/5824"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m1",
+      "pass": true,
+      "detail": "rtl wr/rd words 624/3200 vs analytic 624/3200"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m2",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/1744 vs analytic 416/1744"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m3",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/2240 vs analytic 416/2240"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m4",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/1664 vs analytic 416/1664"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m5",
+      "pass": true,
+      "detail": "rtl wr/rd words 520/2472 vs analytic 520/2472"
+    },
+    {
+      "test": "kv_traffic_exact_p1_m6",
+      "pass": true,
+      "detail": "rtl wr/rd words 520/2472 vs analytic 520/2472"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m0",
+      "pass": true,
+      "detail": "rtl wr/rd words 832/5824 vs analytic 832/5824"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m1",
+      "pass": true,
+      "detail": "rtl wr/rd words 624/3200 vs analytic 624/3200"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m2",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/1744 vs analytic 416/1744"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m3",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/2240 vs analytic 416/2240"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m4",
+      "pass": true,
+      "detail": "rtl wr/rd words 416/1664 vs analytic 416/1664"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m5",
+      "pass": true,
+      "detail": "rtl wr/rd words 520/2472 vs analytic 520/2472"
+    },
+    {
+      "test": "kv_traffic_exact_p5_m6",
+      "pass": true,
+      "detail": "rtl wr/rd words 520/2472 vs analytic 520/2472"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m0",
+      "pass": true,
+      "detail": "rtl wr/rd words 1216/12160 vs analytic 1216/12160"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m1",
+      "pass": true,
+      "detail": "rtl wr/rd words 912/6608 vs analytic 912/6608"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m2",
+      "pass": true,
+      "detail": "rtl wr/rd words 608/3568 vs analytic 608/3568"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m3",
+      "pass": true,
+      "detail": "rtl wr/rd words 608/4640 vs analytic 608/4640"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m4",
+      "pass": true,
+      "detail": "rtl wr/rd words 608/3392 vs analytic 608/3392"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m5",
+      "pass": true,
+      "detail": "rtl wr/rd words 760/5088 vs analytic 760/5088"
+    },
+    {
+      "test": "kv_traffic_exact_p0_m6",
+      "pass": true,
+      "detail": "rtl wr/rd words 760/5088 vs analytic 760/5088"
+    },
+    {
+      "test": "mvu_cycles_per_token_constant",
+      "pass": true,
+      "detail": "MVU cycles per processed token: [22752.0]"
+    }
+  ],
+  "all_pass": true
+}

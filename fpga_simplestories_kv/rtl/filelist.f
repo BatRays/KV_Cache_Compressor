@@ -1,0 +1,14 @@
+rtl/common/ss_divu.sv
+rtl/memory/ss_ram.sv
+rtl/compute/ss_dot32.sv
+rtl/compute/ss_mvu.sv
+rtl/compute/ss_rmsnorm.sv
+rtl/compute/ss_rope.sv
+rtl/compute/ss_swiglu.sv
+rtl/attention/ss_attention.sv
+rtl/kv_cache/ss_kv_codec.sv
+rtl/kv_cache/ss_kv_cache.sv
+rtl/transformer/ss_core.sv
+rtl/top/ss_accel_top.sv
+rtl/memory/ss_kv_mem_axi.sv
+rtl/top/ss_kvbench_top.sv

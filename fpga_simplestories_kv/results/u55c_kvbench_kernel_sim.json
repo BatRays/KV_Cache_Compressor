@@ -1,0 +1,99 @@
+{
+ "n": 64,
+ "lat": 64,
+ "testbench_pass": true,
+ "pass": true,
+ "modes": [
+  {
+   "mode": 0,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 760,
+   "kv_rd_stall": 519,
+   "c_kernel": 2364
+  },
+  {
+   "mode": 1,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 520,
+   "kv_rd_stall": 279,
+   "c_kernel": 7169
+  },
+  {
+   "mode": 2,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 392,
+   "kv_rd_stall": 151,
+   "c_kernel": 6847
+  },
+  {
+   "mode": 3,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 478,
+   "kv_rd_stall": 237,
+   "c_kernel": 6927
+  },
+  {
+   "mode": 4,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 384,
+   "kv_rd_stall": 143,
+   "c_kernel": 1707
+  },
+  {
+   "mode": 5,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 456,
+   "kv_rd_stall": 215,
+   "c_kernel": 6997
+  },
+  {
+   "mode": 6,
+   "checks": {
+    "magic": true,
+    "args_echo": true,
+    "o_bitexact": true,
+    "kv_words_wr": true,
+    "guard_untouched": true
+   },
+   "c_attn": 456,
+   "kv_rd_stall": 215,
+   "c_kernel": 7008
+  }
+ ]
+}
