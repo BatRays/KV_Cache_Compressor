@@ -1,0 +1,1 @@
+No per-context winner or universal config reduces head dims (all r48/r32 configs failed the 10% funnel), so no projection matrices are needed. File pattern if one ever is: L{l}_K_r{r}.npy / L{l}_V_r{r}.npy, shape [n_kv, 64, r].

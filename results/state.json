@@ -1,0 +1,29 @@
+{
+  "funnel": [
+    "fp",
+    "int16",
+    "k8v8_sym_exact",
+    "k8v8_sym_pow2",
+    "k8v8_asym_exact",
+    "k8v8_asym_pow2",
+    "k4v4_asym_exact",
+    "k4v4_asym_pow2",
+    "k8v4_asym_exact",
+    "k8v4_asym_pow2",
+    "k4v8_asym_exact",
+    "k4v8_asym_pow2"
+  ],
+  "kept": {
+    "passkey": [
+      1024,
+      2048,
+      4096
+    ],
+    "kv_retrieval": [
+      1024,
+      2048,
+      4096
+    ]
+  },
+  "done": true
+}
