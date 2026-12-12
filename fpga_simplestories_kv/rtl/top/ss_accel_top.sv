@@ -14,7 +14,8 @@ module ss_accel_top #(
   parameter     LUT_DIR = "",
   parameter bit KV_EXT  = 1'b0,     // 1: KV storage is external (port kvx_*), e.g. HBM via ss_kv_mem_axi
   parameter int KV_FD   = 8,        // response FIFO depth (use >= memory latency for external memory)
-  parameter int KV_AWX  = 16        // external KV word-address width
+  parameter int KV_AWX  = 16,       // external KV word-address width
+  parameter bit GROUPED_CACHE = 0
 ) (
   input  logic          clk,
   input  logic          rst,
@@ -85,30 +86,43 @@ module ss_accel_top #(
   logic mrq_valid, mrq_ready, mrs_valid, mw_valid, mw_ready;
   logic [KV_AW-1:0] mrq_addr, mw_addr; logic [7:0] mrq_len; logic [127:0] mrs_data, mw_data; logic [15:0] mw_strb;
   logic [KV_AW+5:0] phys;
-  ss_kv_cache #(.CTX(CTX), .N_STREAMS(16), .AW(KV_AW), .FD(KV_FD), .MAXB(16)) u_kv (
-    .clk(clk), .rst(rst), .mode(mode),
-    .ap_start(ap_start), .ap_stream(ap_stream), .ap_pos(ap_pos), .ap_vec(ap_vec), .ap_busy(ap_busy), .ap_done(ap_done),
-    .rd_start(rd_start), .rd_stream(rd_stream), .rd_count(rd_count), .rd_valid(rd_valid), .rd_ready(rd_ready),
-    .rd_vec(rd_vec), .rd_active(rd_active),
-    .mrq_valid(mrq_valid), .mrq_ready(mrq_ready), .mrq_addr(mrq_addr), .mrq_len(mrq_len), .mrs_valid(mrs_valid), .mrs_data(mrs_data),
-    .mw_valid(mw_valid), .mw_ready(mw_ready), .mw_addr(mw_addr), .mw_data(mw_data), .mw_strb(mw_strb),
-    .c_words_rd(kv_words_rd), .c_rd_bursts(kv_rd_bursts), .c_words_wr(kv_words_wr), .c_bytes_wr(kv_bytes_wr), .c_logical_wr(kv_logical_wr),
-    .c_logical_rd(kv_logical_rd), .c_rd_stall(kv_rd_stall), .c_comp_cycles(kv_comp_cycles),
-    .c_append_cycles(kv_append_cycles), .c_dec_vectors(kv_dec_vectors), .c_rd_cycles(kv_rd_cycles),
-    .phys_bytes(phys));
-  assign kv_phys_bytes = 32'(phys);
+  if (GROUPED_CACHE) begin : G_GROUPED
+    ss_gauresh_cache #(.CTX(CTX), .BASIS({LUT_DIR,"ss_pca24.hex"})) u_cache (
+      .clk, .rst, .mode, .ap_start, .ap_stream, .ap_pos, .ap_vec, .ap_busy, .ap_done,
+      .rd_start, .rd_stream, .rd_count, .rd_valid, .rd_vec, .rd_ready, .rd_active,
+      .phys_bytes(kv_phys_bytes), .append_cycles(kv_append_cycles), .read_cycles(kv_rd_cycles),
+      .read_stalls(kv_rd_stall), .decoded_vectors(kv_dec_vectors));
+    // The grouped SRAMs have dedicated scalar ports, no 128-bit KV word bus.
+    assign {kv_words_rd,kv_rd_bursts,kv_words_wr,kv_bytes_wr,kv_logical_wr,kv_logical_rd,kv_comp_cycles} = '0;
+    assign {mrq_valid,mrq_addr,mrq_len,mw_valid,mw_addr,mw_data,mw_strb} = '0;
+  end else begin : G_ORIGINAL_CACHE
+    ss_kv_cache #(.CTX(CTX), .N_STREAMS(16), .AW(KV_AW), .FD(KV_FD), .MAXB(16)) u_kv (
+      .clk(clk), .rst(rst), .mode(mode),
+      .ap_start(ap_start), .ap_stream(ap_stream), .ap_pos(ap_pos), .ap_vec(ap_vec), .ap_busy(ap_busy), .ap_done(ap_done),
+      .rd_start(rd_start), .rd_stream(rd_stream), .rd_count(rd_count), .rd_valid(rd_valid), .rd_ready(rd_ready),
+      .rd_vec(rd_vec), .rd_active(rd_active),
+      .mrq_valid(mrq_valid), .mrq_ready(mrq_ready), .mrq_addr(mrq_addr), .mrq_len(mrq_len), .mrs_valid(mrs_valid), .mrs_data(mrs_data),
+      .mw_valid(mw_valid), .mw_ready(mw_ready), .mw_addr(mw_addr), .mw_data(mw_data), .mw_strb(mw_strb),
+      .c_words_rd(kv_words_rd), .c_rd_bursts(kv_rd_bursts), .c_words_wr(kv_words_wr), .c_bytes_wr(kv_bytes_wr), .c_logical_wr(kv_logical_wr),
+      .c_logical_rd(kv_logical_rd), .c_rd_stall(kv_rd_stall), .c_comp_cycles(kv_comp_cycles),
+      .c_append_cycles(kv_append_cycles), .c_dec_vectors(kv_dec_vectors), .c_rd_cycles(kv_rd_cycles),
+      .phys_bytes(phys));
+    assign kv_phys_bytes = 32'(phys);
+  end
   generate if (KV_EXT) begin : G_KVX
     assign kvx_rq_valid = mrq_valid; assign mrq_ready = kvx_rq_ready; assign kvx_rq_addr = KV_AWX'(mrq_addr);
     assign kvx_rq_len = mrq_len; assign mrs_valid = kvx_rs_valid; assign mrs_data = kvx_rs_data;
     assign kvx_w_valid = mw_valid; assign mw_ready = kvx_w_ready; assign kvx_w_addr = KV_AWX'(mw_addr);
     assign kvx_w_data = mw_data; assign kvx_w_strb = mw_strb;
-  end else begin : G_KVBRAM
+  end else if (!GROUPED_CACHE) begin : G_KVBRAM
     ss_kv_mem_bram #(.DEPTH(KV_DEPTH), .AW(KV_AW)) u_kvmem (
       .clk(clk), .rst(rst), .mrq_valid(mrq_valid), .mrq_ready(mrq_ready), .mrq_addr(mrq_addr), .mrq_len(mrq_len),
       .mrs_valid(mrs_valid), .mrs_data(mrs_data), .mw_valid(mw_valid), .mw_ready(mw_ready), .mw_addr(mw_addr),
       .mw_data(mw_data), .mw_strb(mw_strb));
     assign kvx_rq_valid = 1'b0; assign kvx_rq_addr = '0; assign kvx_rq_len = '0;
     assign kvx_w_valid = 1'b0; assign kvx_w_addr = '0; assign kvx_w_data = '0; assign kvx_w_strb = '0;
+  end else begin : G_GROUPED_PORTS
+    assign {kvx_rq_valid,kvx_rq_addr,kvx_rq_len,kvx_w_valid,kvx_w_addr,kvx_w_data,kvx_w_strb} = '0;
   end endgenerate
 
   // ---------------- core ----------------

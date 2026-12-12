@@ -24,6 +24,8 @@ def main():
     a = ap.parse_args()
     if a.check:
         runs = [json.loads(l) for l in open(a.check) if l.strip()]
+        if any(r.get("kernel") == "ss_llm_grouped" for r in runs):
+            ap.error("use gauresh_board.py run to compare grouped-kernel results with Gauresh reference tokens")
         ref_cache, rows, ok_all = {}, [], True
         for r in runs:
             key = (tuple(r["prompt"]), len(r["tokens"]), r["mode"])

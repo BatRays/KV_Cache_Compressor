@@ -38,7 +38,7 @@ struct Args {
 
 [[noreturn]] void usage(const char* msg) {
   std::cerr << "error: " << msg << "\n"
-            << "usage: ss_host --xclbin F --kernel ss_llm_bram|ss_llm_hbm --prompt ids.txt [--model F] [--n_gen N]\n"
+            << "usage: ss_host --xclbin F --kernel ss_llm_bram|ss_llm_hbm|ss_llm_grouped --prompt ids.txt [--model F] [--n_gen N]\n"
             << "               [--modes 0,1,..] [--repeat R] [--device D] [--stop_eos] [--out results.jsonl]\n";
   std::exit(2);
 }
@@ -63,7 +63,11 @@ Args parse(int argc, char** argv) {
     } else usage(("unknown option " + k).c_str());
   }
   if (a.xclbin.empty() || a.prompt.empty()) usage("--xclbin and --prompt are required");
-  for (unsigned m : a.modes) if (m > 6) usage("modes are 0..6");
+  for (unsigned m : a.modes) {
+    if (a.kernel == "ss_llm_grouped") {
+      if (m > 7) usage("grouped cache formats are 0..7");
+    } else if (m > 6) usage("modes are 0..6");
+  }
   return a;
 }
 
@@ -74,6 +78,26 @@ std::vector<char> read_file(const std::string& p) {
 }
 
 const char* MODE_NAMES[] = {"INT16", "INT8", "INT4", "GINT4", "P2INT4", "K8V4", "K4V8"};
+const char* GROUPED_FORMATS[] = {"int16", "k4v4_sym_pow2", "k8v4_asym_pow2", "k4v4_asym_pow2",
+                                "k4v4_sym_exact", "k4v4_asym_exact", "pca24_k16v16", "pca24_k8v8"};
+
+// Data occupied by the valid context, including raw open keys and 49-bit metadata.
+uint64_t grouped_live_bytes(unsigned mode, uint64_t positions) {
+  if (mode == 6 || mode == 7) {
+    unsigned bits = mode == 6 ? 16 : 8;
+    uint64_t open = positions % 32, closed = positions - open;
+    uint64_t per_head_bits = 24 * bits * (closed + positions) + open * 32 * 16
+                           + 48 * (closed / 32 * 24 + positions);
+    return per_head_bits;  // 8 heads / 8 bits per byte
+  }
+  unsigned key_bits = mode == 0 ? 16 : (mode == 2 ? 8 : 4);
+  unsigned value_bits = mode == 0 ? 16 : 4;
+  uint64_t open = positions % 32, sealed = positions - open;
+  uint64_t per_head_bits = 32 * (sealed * key_bits + open * 16 + positions * value_bits)
+                         + 49 * (sealed + positions);
+  return 8 * per_head_bits / 8;  // four layers, two KV heads
+}
+
 const uint32_t MAGIC = 0x53534B56u;
 
 }  // namespace
@@ -111,6 +135,7 @@ int main(int argc, char** argv) {
   std::FILE* jf = a.out.empty() ? nullptr : std::fopen(a.out.c_str(), "a");
   bool loaded = false;
   int failures = 0;
+  const bool grouped = a.kernel == "ss_llm_grouped";
   for (unsigned mode : a.modes) {
     for (unsigned r = 0; r < a.repeat; ++r) {
       uint32_t flags = (loaded ? 0u : 1u) | (a.stop_eos ? 2u : 0u);
@@ -124,18 +149,25 @@ int main(int argc, char** argv) {
       bo_out.read(w.data());
       auto u64 = [&](int i) { return static_cast<unsigned long long>(w[i]) | (static_cast<unsigned long long>(w[i + 1]) << 32); };
       double host_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-      bool ok = w[0] == MAGIC && w[1] == 0;
+      bool ok = w[0] == MAGIC && w[1] == 0 && w[3] == mode && w[4] == ids.size();
       if (!ok) ++failures;
       std::ostringstream js;
       js << "{\"source\":\"U55C hardware\",\"kernel\":\"" << a.kernel << "\",\"mode\":" << mode << ",\"mode_name\":\""
-         << MODE_NAMES[mode] << "\",\"repeat\":" << r << ",\"flags\":" << flags << ",\"magic_ok\":" << (w[0] == MAGIC)
+         << (grouped ? GROUPED_FORMATS[mode] : MODE_NAMES[mode]) << "\",\"repeat\":" << r << ",\"flags\":" << flags << ",\"magic_ok\":" << (w[0] == MAGIC)
          << ",\"status\":" << w[1] << ",\"n_prompt\":" << ids.size() << ",\"n_out\":" << w[2]
          << ",\"c_total\":" << w[5] << ",\"c_prefill\":" << w[6] << ",\"c_decode\":" << w[7]
          << ",\"c_mvu\":" << w[8] << ",\"c_logits\":" << w[9] << ",\"c_norm\":" << w[10] << ",\"c_rope\":" << w[11]
-         << ",\"c_append\":" << w[12] << ",\"c_attn\":" << w[13] << ",\"c_swiglu\":" << w[14] << ",\"c_emb\":" << w[15]
-         << ",\"kv_words_rd\":" << u64(16) << ",\"kv_rd_bursts\":" << u64(18) << ",\"kv_words_wr\":" << u64(20)
-         << ",\"kv_bytes_wr\":" << u64(22) << ",\"kv_logical_wr\":" << u64(24) << ",\"kv_logical_rd\":" << u64(26)
-         << ",\"kv_rd_stall\":" << u64(28) << ",\"kv_comp_cycles\":" << u64(30) << ",\"kv_append_cycles\":" << u64(32)
+         << ",\"c_append\":" << w[12] << ",\"c_attn\":" << w[13] << ",\"c_swiglu\":" << w[14] << ",\"c_emb\":" << w[15];
+      if (grouped && ok && w[2] > 0) {
+        js << ",\"kv_live_bytes\":" << grouped_live_bytes(mode, ids.size() + w[2] - 1);
+      }
+      if (!grouped) {
+        js << ",\"kv_words_rd\":" << u64(16) << ",\"kv_rd_bursts\":" << u64(18)
+           << ",\"kv_words_wr\":" << u64(20) << ",\"kv_bytes_wr\":" << u64(22)
+           << ",\"kv_logical_wr\":" << u64(24) << ",\"kv_logical_rd\":" << u64(26)
+           << ",\"kv_comp_cycles\":" << u64(30);
+      }
+      js << ",\"kv_rd_stall\":" << u64(28) << ",\"kv_append_cycles\":" << u64(32)
          << ",\"kv_dec_vectors\":" << u64(34) << ",\"kv_phys_bytes\":" << w[37] << ",\"c_load\":" << w[38]
          << ",\"c_kernel\":" << w[39] << ",\"host_run_ms\":" << host_ms << ",\"tokens\":[";
       unsigned n_out = std::min<unsigned>(w[2], a.n_gen);

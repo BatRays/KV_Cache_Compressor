@@ -26,16 +26,29 @@ def load_quant():
 
 
 class FixedModel:
-    def __init__(self, Q=None, mode=0, max_ctx=N.MAX_CTX):
+    def __init__(self, Q=None, mode=0, max_ctx=N.MAX_CTX, *, cache_factory=None):
         self.Q = Q if Q is not None else load_quant()
+        if cache_factory is not None and mode != 0:
+            raise ValueError("select either a built-in cache mode or a cache factory")
+        self.cache_factory = cache_factory
         self.mode, self.max_ctx = mode, max_ctx
         self.reset()
 
     def reset(self):
-        self.cache = KV.CacheImage(self.mode, self.max_ctx)
+        self.cache = (KV.CacheImage(self.mode, self.max_ctx)
+                      if self.cache_factory is None else self.cache_factory())
         self.K = [[[] for _ in range(N.N_KV)] for _ in range(N.N_LAYERS)]   # reconstructed
         self.V = [[[] for _ in range(N.N_KV)] for _ in range(N.N_LAYERS)]
         self.pos = 0
+
+    def _append_kv(self, layer, pos, keys, values):
+        if self.cache_factory is not None:
+            # A temporal quantizer can update keys written earlier in this sequence.
+            self.K[layer], self.V[layer] = self.cache.update_layer(layer, keys, values)
+            return
+        for h in range(N.N_KV):
+            self.K[layer][h].append(self.cache.append(KV.CacheLayout.stream(layer, h, 0), pos, keys[h]))
+            self.V[layer][h].append(self.cache.append(KV.CacheLayout.stream(layer, h, 1), pos, values[h]))
 
     def _lin(self, name, x):
         Q = self.Q
@@ -54,9 +67,7 @@ class FixedModel:
             qkv = self._lin(f"L{l}_qkv", h)
             q = qkv[:128].reshape(4, 32); k = qkv[128:192].reshape(2, 32); v = qkv[192:256].reshape(2, 32)
             qr, kr = N.rope_fx(q, cs), N.rope_fx(k, cs)
-            for hh in range(N.N_KV):
-                self.K[l][hh].append(self.cache.append(KV.CacheLayout.stream(l, hh, 0), p, kr[hh]))
-                self.V[l][hh].append(self.cache.append(KV.CacheLayout.stream(l, hh, 1), p, v[hh]))
+            self._append_kv(l, p, kr, v)
             att = np.zeros((4, 32), np.int64)
             dbg = []
             for hq in range(N.N_HEADS):

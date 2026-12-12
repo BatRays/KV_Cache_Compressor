@@ -8,6 +8,10 @@ rtl/compute/ss_swiglu.sv
 rtl/attention/ss_attention.sv
 rtl/kv_cache/ss_kv_codec.sv
 rtl/kv_cache/ss_kv_cache.sv
+rtl/kv_cache/ss_exact4_codec.sv
+rtl/kv_cache/ss_grouped_cache.sv
+rtl/kv_cache/ss_pca_cache.sv
+rtl/kv_cache/ss_gauresh_cache.sv
 rtl/transformer/ss_core.sv
 rtl/top/ss_accel_top.sv
 rtl/memory/ss_kv_mem_axi.sv

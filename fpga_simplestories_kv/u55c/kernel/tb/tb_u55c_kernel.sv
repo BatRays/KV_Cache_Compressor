@@ -40,6 +40,8 @@ module tb_u55c_kernel;
 
 `ifdef KV_HBM_TB
   ss_llm_hbm #(.LUT_DIR(`SS_QDIR)) dut (
+`elsif GROUPED_CACHE_TB
+  ss_llm_grouped #(.LUT_DIR(`SS_QDIR)) dut (
 `else
   ss_llm_bram #(.LUT_DIR(`SS_QDIR)) dut (
 `endif
@@ -232,6 +234,8 @@ module tb_u55c_kernel;
     run_call(np2, ng, md2, 32'h0, of2);
 `ifdef KV_HBM_TB
     $display("RESULT %s u55c_kernel_hbm %0d/1", errors == 0 ? "PASS" : "FAIL", errors == 0);
+`elsif GROUPED_CACHE_TB
+    $display("RESULT %s ss_llm_grouped %0d/1", errors == 0 ? "PASS" : "FAIL", errors == 0);
 `else
     $display("RESULT %s u55c_kernel_bram %0d/1", errors == 0 ? "PASS" : "FAIL", errors == 0);
 `endif

@@ -12,3 +12,9 @@ module ss_llm_hbm #(parameter LUT_DIR = "") (
 );
   ss_u55c_kernel #(.KV_HBM(1'b1), .LUT_DIR(LUT_DIR)) u_kernel (.*);
 endmodule
+
+module ss_llm_grouped #(parameter LUT_DIR = "") (
+`include "ss_kernel_ports.svh"
+);
+  ss_u55c_kernel #(.GROUPED_CACHE(1'b1), .LUT_DIR(LUT_DIR)) u_kernel (.*);
+endmodule

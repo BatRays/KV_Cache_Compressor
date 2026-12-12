@@ -27,7 +27,8 @@
 // All counters are clock cycles of ap_clk counted by the hardware.
 module ss_u55c_kernel #(
   parameter bit KV_HBM  = 1'b0,
-  parameter     LUT_DIR = ""
+  parameter     LUT_DIR = "",
+  parameter bit GROUPED_CACHE = 0
 ) (
 `include "ss_kernel_ports.svh"
 );
@@ -73,7 +74,7 @@ module ss_u55c_kernel #(
   logic kvx_rq_valid, kvx_rq_ready, kvx_rs_valid, kvx_w_valid, kvx_w_ready;
   logic [15:0] kvx_rq_addr, kvx_w_addr; logic [7:0] kvx_rq_len; logic [127:0] kvx_rs_data, kvx_w_data; logic [15:0] kvx_w_strb;
   logic dbg_evt; logic [7:0] dbg_code; logic [9:0] dbg_pos;
-  ss_accel_top #(.CTX(512), .MAX_GEN(1024), .LUT_DIR(LUT_DIR), .KV_EXT(KV_HBM), .KV_FD(KV_HBM ? 128 : 8), .KV_AWX(16)) u_acc (
+  ss_accel_top #(.CTX(512), .MAX_GEN(1024), .LUT_DIR(LUT_DIR), .KV_EXT(KV_HBM), .GROUPED_CACHE(GROUPED_CACHE), .KV_FD(KV_HBM ? 128 : 8), .KV_AWX(16)) u_acc (
     .clk(ap_clk), .rst(acc_rst), .ld_we(ld_we), .ld_sel(ld_sel), .ld_addr(ld_addr), .ld_data(ld_data),
     .start(acc_start), .mode(a_mode[2:0]), .n_prompt(a_np[9:0]), .n_gen(a_ng[9:0]), .stop_eos(a_flags[1]),
     .busy(acc_busy), .done(acc_done), .status(acc_status), .n_out(n_out), .out_raddr(out_raddr), .out_rdata(out_rdata),
@@ -143,10 +144,13 @@ module ss_u55c_kernel #(
   assign ld_sel  = sec;
   assign ld_addr = ent;
 
+  wire invalid_format = GROUPED_CACHE && a_mode > 7;
+  wire [2:0] result_status = invalid_format ? 3'd2 : acc_status;
+
   // header beats
   always @* begin
     case (hb)
-      3'd0: obuf = {c_decode, c_prefill, c_total, a_np, a_mode, 22'd0, n_out, 29'd0, acc_status, 32'h53534B56};
+      3'd0: obuf = {c_decode, c_prefill, c_total, a_np, a_mode, 22'd0, n_out, 29'd0, result_status, 32'h53534B56};
       3'd1: obuf = {c_emb, c_swiglu, c_attn, c_append, c_rope, c_norm, c_logits, c_mvu};
       3'd2: obuf = {kv_bytes_wr, kv_words_wr, kv_rd_bursts, kv_words_rd};
       3'd3: obuf = {kv_comp_cycles, kv_rd_stall, kv_logical_rd, kv_logical_wr};
@@ -170,7 +174,10 @@ module ss_u55c_kernel #(
         end
         K_RST: begin                                       // reset the core and KV cache (RAM contents kept)
           rst_cnt <= rst_cnt + 1'b1;
-          if (rst_cnt == 3'd3) begin sec <= a_flags[0] ? 2'd0 : 2'd3; loading <= 1'b1; ks <= K_LDSTART; end
+          if (rst_cnt == 3'd3) begin
+            if (invalid_format) begin hb <= 0; ntb <= 0; ks <= K_HDR; end
+            else begin sec <= a_flags[0] ? 2'd0 : 2'd3; loading <= 1'b1; ks <= K_LDSTART; end
+          end
         end
         K_LDSTART: begin
           ent <= '0; k <= '0; rd_go <= 1'b1; ks <= K_LD;

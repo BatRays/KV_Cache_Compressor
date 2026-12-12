@@ -120,3 +120,81 @@ simulation summaries.
   Pipeline these if implementation reports negative slack.
 * **Memory size.** The weight RAM (1.18 MiB) plus the KV BRAM (512 KiB) should map to
   URAM/BRAM; the U55C has ample of both. Check `utilization` after synthesis.
+
+### Gauresh cache on the U55C
+
+The kernel `ss_llm_grouped` changes cache format between inference calls.
+Its dedicated SRAM stores packed keys and values. An open group of keys stays
+at full precision until the 32nd token. Exact-scale INT4 uses a sequential
+divider; the power-of-two paths use shifts.
+
+| Gauresh algorithm | Selected format | Kernel mode |
+| --- | --- | --- |
+| 1 | INT16 power-of-two reference | 0 |
+| 2 | symmetric K4/V4, exact scale | 4 |
+| 3 | asymmetric K4/V4, exact scale | 5 |
+| 4 | symmetric K4/V4, power-of-two scale | 1 |
+| 5 | asymmetric K8/V4, power-of-two scale | 2 |
+| 6 | 24 PCA coefficients, symmetric INT16 power-of-two | 6 |
+| 7 | 24 PCA coefficients, asymmetric K8/V8 power-of-two | 7 |
+| 8 | saved universal policy selects the format for algorithm 5 | 2 |
+| 9 | saved policy selects K4/V4 or K8/V4 based on the prompt | 3 or 2 |
+
+Algorithms 6 and 7 retain 24 of SimpleStories' 32 channels, the same fraction
+as Gauresh's default 48 of 64. Each layer and KV head has separate K and V
+bases. The committed ROM `weights/quant/ss_pca24.hex` uses signed 24-bit entries
+with 22 fraction bits. It was fitted using the first four prompts in
+`results/baseline_report.json`. The supplied example evaluates the fifth prompt.
+This small calibration supports bring-up. Exclude calibration prompts from quality
+evaluation. To change the calibration, regenerate the ROM with
+`python/pca_cache.py`, regenerate the board plan, and rebuild the kernel.
+
+The cache projects values on append and keys when a 32-token group closes.
+Partial key groups stay in their original 32-channel INT16 form. One serial
+multiply-accumulate datapath reconstructs each sealed vector for Ray's existing
+attention engine. Consequently speed measurements include reconstruction. This
+implementation does not claim the speed of 24-channel query-side attention.
+The local plan records both the fixed-point FPGA expectation and Gauresh's
+PyTorch output for PCA; rounding can differ on other inputs.
+Hardware mode numbers in the table apply to `ss_llm_grouped`. The legacy BRAM
+and HBM kernels retain their own mode numbers.
+
+From `fpga_simplestories_kv` in the EWS checkout, the following commands launch
+a background hardware build using the 2024.1 module and the platform unpacked
+under `~/ie421-u55c`. An explicit `PLATFORM` takes precedence. The expected
+file is `build/u55c/ss_llm_grouped_hw.xclbin`.
+
+```bash
+mkdir -p build/u55c
+nohup bash -l u55c/scripts/build_grouped_ews.sh > build/u55c/grouped.log 2>&1 < /dev/null &
+```
+
+The supplied smoke plan `test_vectors/gauresh_u55c_plan.json` contains expected outputs from all nine algorithms. The following command builds a plan on a machine with the Python reference dependencies
+using Ray's committed token IDs. For your benchmark corpus, also pass
+`--prompt-text ORIGINAL.txt --prompt-ids IDS.txt` with matching SimpleStories IDs.
+
+```bash
+python python/gauresh_board.py prepare --plan board-plan.json --gen 32
+```
+
+Use a checkout of the same commit on the U55C host. Copy the xclbin and plan to
+that host (the supplied plan is already in the checkout), source the installed XRT environment, then run the following from
+`fpga_simplestories_kv`. Use a new results filename for each plan. The run
+command uses Python's standard library and the XRT host executable. It checks
+tokens and records the selected algorithm and route alongside hardware timings.
+
+```bash
+make -C u55c/host
+python3 python/gauresh_board.py run --plan test_vectors/gauresh_u55c_plan.json --xclbin build/u55c/ss_llm_grouped_hw.xclbin --results grouped-results.jsonl
+```
+
+`kv_live_bytes` counts the packed coefficients or scalar codes, live metadata and
+open raw keys at the observed context length. Modes 0–5 use 49-bit metadata;
+PCA uses 48 bits per value token and 48 bits per coefficient per closed key group.
+The shared kernel reserves both scalar and PCA storage regardless of mode.
+Its `kv_phys_bytes` includes the fixed payload arrays, metadata, raw key buffers
+and PCA tile workspace. At CTX=512 those arrays occupy 1,047,488 bytes by declaration. The separate basis ROM contains 36,864 bytes
+(16 streams × 32 channels × 24 coefficients × 3 bytes). Use the implementation
+report for mapped BRAM/URAM and DSP usage. The external KV bus counters do not
+measure on-chip accesses. For speed, compare the kernel's prefill/decode and per-token
+cycle counters at the achieved clock, and report host wall time separately.

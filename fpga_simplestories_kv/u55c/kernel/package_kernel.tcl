@@ -26,7 +26,9 @@ foreach h [list [file join $root rtl common ss_params.svh] [file join $root rtl 
   set_property file_type {Verilog Header} [get_files $h]
 }
 # LUT initialisation images ($readmemh in synthesis; LUT_DIR = "" so they are found by file name)
-foreach l {rsqrt_lut.hex rope_lut.hex sigmoid_lut.hex exp2_lut.hex} {
+set roms {rsqrt_lut.hex rope_lut.hex sigmoid_lut.hex exp2_lut.hex}
+if {$kname eq "ss_llm_grouped"} { lappend roms ss_pca24.hex }
+foreach l $roms {
   add_files -norecurse [file join $root weights quant $l]
   set_property file_type {Memory Initialization Files} [get_files [file join $root weights quant $l]]
 }
