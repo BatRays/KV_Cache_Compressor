@@ -62,10 +62,16 @@ module ss_attention #(
   logic signed [31:0] zmax0, zmax1;
 
   // ------------------------------------------------------------- pass 1 --
-  logic signed [47:0] dot0, dot1;
-  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot0 (.a(q0), .b(kv_vec), .y(dot0));
-  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot1 (.a(q1), .b(kv_vec), .y(dot1));
+  // U55C: both query heads accept the same key on the same clock. Share
+  // the valid/index result from head 0, including bubbles from the KV reader.
+  wire accept_key = (st == S_K) && kv_valid && kv_ready;
   logic k1_v; logic [TW-1:0] k1_t; logic signed [47:0] k1_z0, k1_z1;
+  ss_dot32_pipe #(.AW(16), .BW(16), .OW(48), .TAG_W(TW)) u_dot0 (
+    .clk, .rst, .in_valid(accept_key), .in_tag(t_in), .a(q0), .b(kv_vec),
+    .out_valid(k1_v), .out_tag(k1_t), .y(k1_z0));
+  ss_dot32_pipe #(.AW(16), .BW(16), .OW(48)) u_dot1 (
+    .clk, .rst, .in_valid(accept_key), .in_tag(1'b0), .a(q1), .b(kv_vec),
+    .out_valid(), .out_tag(), .y(k1_z1));
   logic signed [63:0] zs0, zs1;
   logic signed [31:0] z20, z21;
   always @* begin
@@ -136,7 +142,6 @@ module ss_attention #(
     kv_req  <= 1'b0;
     o_valid <= 1'b0;
     div_start <= 1'b0;
-    k1_v    <= 1'b0;
     if (rst) begin
       st <= S_IDLE; cnt_kpass <= '0; cnt_vpass <= '0;
     end else begin
@@ -147,18 +152,21 @@ module ss_attention #(
         // ---- pass 1: keys ----
         S_K: begin
           cnt_kpass <= cnt_kpass + 1'b1;
-          if (kv_valid) begin
-            k1_v <= 1'b1; k1_t <= t_in; k1_z0 <= dot0; k1_z1 <= dot1;
+          if (accept_key) begin
             t_in <= t_in + 1'b1;
             if (t_in == n_ctx - 1) st <= S_KDRAIN;
           end
         end
-        S_KDRAIN: begin                       // last score written this cycle
+        S_KDRAIN: begin
           cnt_kpass <= cnt_kpass + 1'b1;
-          st <= S_V; kv_req <= 1'b1; kv_kind <= 1'b1; t_in <= '0;
-          g_t <= '0; g_inflight <= 1'b0; f_wp <= '0; f_rp <= '0; f_cnt <= '0;
-          P0 <= '0; P1 <= '0;
-          for (int d = 0; d < 32; d++) begin acc0[d] <= '0; acc1[d] <= '0; end
+          // Wait for the final *output* tag. This is also the clock edge
+          // that commits the last score and updates the running maximum.
+          if (k1_v && k1_t == n_ctx - 1) begin
+            st <= S_V; kv_req <= 1'b1; kv_kind <= 1'b1; t_in <= '0;
+            g_t <= '0; g_inflight <= 1'b0; f_wp <= '0; f_rp <= '0; f_cnt <= '0;
+            P0 <= '0; P1 <= '0;
+            for (int d = 0; d < 32; d++) begin acc0[d] <= '0; acc1[d] <= '0; end
+          end
         end
         // ---- pass 2: values ----
         S_V: begin
@@ -191,7 +199,7 @@ module ss_attention #(
         end
         default: st <= S_IDLE;
       endcase
-      // pass-1 score pipeline stage 2 (runs one cycle behind acceptance)
+      // Update the maximum only for completed scores.
       if (k1_v) begin
         if (k1_t == 0) begin zmax0 <= z20; zmax1 <= z21; end
         else begin

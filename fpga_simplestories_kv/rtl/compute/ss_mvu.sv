@@ -9,7 +9,8 @@
 //   The weight/rowscale memories are external (latency-1 synchronous reads).
 // * The input vector is read through x_chunk_idx -> x_chunk (combinational,
 //   provided by the core's activation buffers).
-// Latency from first address to first output: n_chunks + 4 cycles.
+// U55C pipeline adds six dot-product stages and two requantization stages.
+// Consumers use y_valid and done, including while the last row drains.
 module ss_mvu #(
   parameter int WADDR_W  = 16,
   parameter int RSADDR_W = 14
@@ -87,13 +88,14 @@ module ss_mvu #(
     a_x     <= x_chunk;
   end
 
-  // ---------------- stage B: 32 products + adder tree ----------------
-  logic signed [39:0] tree;
-  ss_dot32 #(.AW(16), .BW(8), .OW(40)) u_dot (.a(a_x), .b(w_data), .y(tree));
-  always_ff @(posedge clk) begin
-    b_v <= a_v && !rst; b_first <= a_first; b_last <= a_last; b_row <= a_row;
-    b_psum <= tree; b_rs <= rs_data;
-  end
+  // ---------------- stage B: pipelined dot product ----------------
+  // U55C: keep the memory response, row number and chunk boundaries together.
+  // Do not sample rs_data at the end of the pipeline (it may be a later row).
+  localparam int DOT_TAG_W = 2 + 13 + 32;
+  ss_dot32_pipe #(.AW(16), .BW(8), .OW(40), .TAG_W(DOT_TAG_W)) u_dot (
+    .clk, .rst, .in_valid(a_v), .in_tag({a_first, a_last, a_row, rs_data}),
+    .a(a_x), .b(w_data), .y(b_psum),
+    .out_valid(b_v), .out_tag({b_first, b_last, b_row, b_rs}));
 
   // ---------------- stage C: accumulate ----------------
   always_ff @(posedge clk) begin
@@ -108,17 +110,26 @@ module ss_mvu #(
   end
 
   // ---------------- stage D: requantise ----------------
+  // U55C: separate the scale multiply, rounded shift, and saturation. Keep
+  // exactly the original arithmetic, including the unsigned 24-bit multiplier.
   logic signed [63:0] prod, rq;
-  always @* begin
-    prod = $signed(c_acc) * $signed({1'b0, c_rs[23:0]});
-    rq   = rsr64(prod, c_rs[30:24]);
-  end
-  logic last_row_out;
+  logic [6:0] shift;
+  logic [12:0] prod_row, rq_row;
+  logic prod_v, rq_v;
   always_ff @(posedge clk) begin
-    y_valid <= c_v && !rst;
-    y_row   <= c_row;
+    prod   <= $signed(c_acc) * $signed({1'b0, c_rs[23:0]});
+    shift  <= c_rs[30:24];
+    prod_v <= c_v && !rst;
+    prod_row <= c_row;
+
+    rq     <= rsr64(prod, shift);
+    rq_v   <= prod_v && !rst;
+    rq_row <= prod_row;
+
+    y_valid <= rq_v && !rst;
+    y_row   <= rq_row;
     y_val32 <= sat32(rq);
     y_val16 <= sat16(rq);
-    done    <= c_v && !rst && (c_row == n_rows - 1);
+    done    <= rq_v && !rst && (rq_row == n_rows - 1);
   end
 endmodule

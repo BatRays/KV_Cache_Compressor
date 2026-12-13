@@ -1,26 +1,22 @@
 # Alveo U55C deployment
 
-> **Status:** the kernel RTL is simulated and checked end to end in Icarus, including the AXI4-Lite
-> control, the AXI4 masters, the model-image load from device memory and the HBM KV-cache
-> traffic. The steps that need AMD tools have **not been run**:
-> * packaging (`package_kernel.tcl`)
-> * `v++` linking
-> * synthesis/implementation
-> * host compilation
-> * any run on a U55C
->
-> This repository therefore contains **no** FPGA timing, resource or hardware performance numbers.
-> Every cycle count elsewhere in the repository comes from RTL simulation.
+> **Status.** The revised grouped kernel passed the [RTL simulation](verification.md).
+> The grouped EWS build met routed timing at 100 MHz on clock 0 (DATA_CLK).
+> Worst setup slack was +0.003 ns and worst hold slack was +0.009 ns. U55C testing is pending.
+
+For the first EWS run of the revised RTL, **start at [EWS placement check](#ews-placement-check-for-the-revised-rtl)**.
+The full build commands elsewhere in this guide proceed directly to routing.
 
 ## Kernels
 
 | Kernel | Top module | KV cache | AXI masters |
 |---|---|---|---|
 | `ss_llm_bram` | `u55c/kernel/rtl/ss_llm_kernels.sv` | On-chip (512 KiB BRAM/URAM) | `m_axi_gmem` 256 b; `m_axi_kv` 128 b (idle) |
+| `ss_llm_grouped` | same file | On-chip grouped and PCA formats | `m_axi_gmem` 256 b, `m_axi_kv` 128 b (idle) |
 | `ss_llm_hbm` | same file | HBM through `ss_kv_mem_axi` | `m_axi_gmem` 256 b; `m_axi_kv` 128 b |
 | `ss_kvbench_kernel` | `u55c/kernel/rtl/ss_kvbench_kernel.sv` | HBM (synthetic benchmark) | `m_axi_gmem` 256 b (results); `m_axi_kv` 128 b |
 
-All three use `ap_ctrl_hs` over `s_axi_control`, implemented in `ss_axil_ctrl`:
+These kernels use `ap_ctrl_hs` over `s_axi_control`, implemented in `ss_axil_ctrl`:
 
 * **CTRL register at 0x00:** bit 0 `ap_start`, bit 1 `ap_done` (cleared on read), bit 2
   `ap_idle`, bit 3 `ap_ready`. GIE, IER and ISR are at 0x04, 0x08 and 0x0C.
@@ -38,7 +34,7 @@ All three use `ap_ctrl_hs` over `s_axi_control`, implemented in `ss_axil_ctrl`:
 | 0x28 | `kv` (ptr) | KV buffer, ≥ 512 KiB (used by `ss_llm_hbm`) |
 | 0x30 | `n_prompt` | 1..512 |
 | 0x34 | `n_gen` | Number of tokens to generate (context limit 512) |
-| 0x38 | `mode` | KV mode 0..6 |
+| 0x38 | `mode` | KV mode 0..6 for BRAM/HBM or 0..7 for grouped |
 | 0x3C | `flags` | Bit 0: load the model image into on-chip RAM (needed on the first call; the image stays resident). Bit 1: stop at `[EOS]` |
 
 **Kernel flow:**
@@ -112,12 +108,9 @@ simulation summaries.
   added to the IP (with `LUT_DIR = ""`, they are found by file name). If a tool version does not
   carry them into the `v++` synthesis run, convert the four LUTs to SystemVerilog constant
   functions.
-* **Timing.** The design was written for one operation per cycle with registered RAM outputs,
-  but it has not been timed. Likely critical paths:
-  * the `ss_mvu` requant multiply (int32 × 24-bit);
-  * the `ss_dot32` tree;
-  * the combinational address and limit logic of the burst generator.
-  Pipeline these if implementation reports negative slack.
+* **Timing.** The MVU and attention now register the dot-product tree.
+  Check the longest paths after placement and again after routing. Also
+  check congestion near the RoPE, QKV and matrix-vector logic.
 * **Memory size.** The weight RAM (1.18 MiB) plus the KV BRAM (512 KiB) should map to
   URAM/BRAM; the U55C has ample of both. Check `utilization` after synthesis.
 
@@ -168,6 +161,117 @@ file is `build/u55c/ss_llm_grouped_hw.xclbin`.
 mkdir -p build/u55c
 nohup bash -l u55c/scripts/build_grouped_ews.sh > build/u55c/grouped.log 2>&1 < /dev/null &
 ```
+
+### EWS placement check for the revised RTL
+
+Use this workflow to review timing and congestion before routing. The commands
+use the U55C platform already unpacked at
+`~/ie421-u55c/opt/xilinx/platforms/xilinx_u55c_gen3x16_xdma_3_202210_1/`.
+Keep the previous build directory for comparison. Its checkpoints contain
+the old RTL, so this build needs a new kernel package and placement.
+
+#### 1. Send the source from Windows
+
+In VS Code PowerShell at the repository root, create a small archive from
+the current files, including uncommitted edits. This contains only the FPGA
+build inputs. It leaves Git and your previous builds alone.
+
+```powershell
+$src = "$HOME\Downloads\IE421-pipeline-source.tar.gz"
+tar.exe -czf $src -C fpga_simplestories_kv rtl u55c weights/quant
+if ($LASTEXITCODE -ne 0) { throw "Stop. The source archive could not be created." }
+```
+
+Upload this archive to your EWS Linux home folder using your usual transfer
+method. Alternatively, use the [Illinois EWS file transfer instructions](https://go.illinois.edu/ews-remote-homedir-linux)
+and the following PowerShell commands. Off campus, use the campus VPN's
+**2 Tunnel All** option. Enter your own NetID and verify the server identity
+before accepting a new host key.
+
+```powershell
+$netid = Read-Host "Illinois NetID"
+scp.exe $src "${netid}@home-migration.ews.illinois.edu:/home/${netid}/"
+```
+
+#### 2. Run through placement on EWS
+
+Paste this block into a FastX Linux terminal once. It creates a new
+`pipeline-v3-100mhz` directory. If the directory exists, the block stops so it
+cannot overwrite an earlier run. Windows line endings are removed from
+the transferred build scripts in this new directory.
+
+```bash
+(
+  set -e
+  test -s "$HOME/IE421-pipeline-source.tar.gz" || { echo "Upload the source archive to Home first."; exit 1; }
+  mkdir -p "$HOME/ie421-u55c"
+  mkdir "$HOME/ie421-u55c/pipeline-v3-100mhz"
+  cd "$HOME/ie421-u55c/pipeline-v3-100mhz"
+  tar -xzf "$HOME/IE421-pipeline-source.tar.gz"
+  sed -i 's/\r$//' u55c/scripts/*.sh u55c/configs/*.cfg rtl/filelist.f
+  hostname -f > place-host.txt
+  nohup bash -l u55c/scripts/build_grouped_ews.sh --place-only > place.log 2>&1 < /dev/null &
+  echo "$!" > place.pid
+)
+```
+
+#### 3. Reconnect or check progress
+
+Use these commands in any new EWS terminal to follow the same log. Press
+**Ctrl+C** to leave the log viewer. A new terminal prompt is normal after
+starting a background job. A server reboot can terminate it.
+
+```bash
+cd "$HOME/ie421-u55c/pipeline-v3-100mhz" && tail -n 8 -F place.log
+```
+
+Wait for `PLACEMENT COMPLETE`. The planned stop produces a checkpoint and
+four reports. It does not generate an xclbin. If placement fails, inspect the
+first error in `place.log` before retrying. To view the first paths and
+collect the reports for review, run the following commands.
+
+```bash
+cd "$HOME/ie421-u55c/pipeline-v3-100mhz" &&
+  grep -m 3 '^Slack' build/u55c/placement/critical_paths.rpt
+tar -czf "$HOME/IE421-pipeline-reports.tar.gz" -C "$HOME/ie421-u55c/pipeline-v3-100mhz/build/u55c/placement" \
+  critical_paths.rpt congestion.rpt fanout.rpt utilization.rpt
+```
+
+Check whether the long weight-memory to MVU path has disappeared and whether
+the crowded regions around RoPE and the MVU have shrunk. The previous worst
+slack was −25.025 ns after physical optimization. This check runs immediately
+after placement, so the stages differ. A severe negative slack or dense
+congestion calls for design review before spending hours on routing.
+Only a completed route and final timing reports can establish timing closure.
+
+#### 4. Continue to routing after review
+
+Keep the same directory, inputs, tool version and project. The resume
+command verifies the files and reuses the Vitis project. The saved
+`placed.dcp` alone cannot substitute for that project. Launch only once.
+
+```bash
+cd "$HOME/ie421-u55c/pipeline-v3-100mhz" && (
+  hostname -f > route-host.txt
+  nohup bash -l u55c/scripts/build_grouped_ews.sh --resume-route > route.log 2>&1 < /dev/null &
+  echo "$!" > route.pid
+)
+tail -n 8 -F "$HOME/ie421-u55c/pipeline-v3-100mhz/route.log"
+```
+
+After the link finishes, leave the log with **Ctrl+C**. Check for the
+new binary and review the final timing summary before transferring to a board.
+
+```bash
+cd "$HOME/ie421-u55c/pipeline-v3-100mhz" &&
+  ls -lh build/u55c/ss_llm_grouped_hw.xclbin
+find "$HOME/ie421-u55c/pipeline-v3-100mhz/build/u55c" -iname '*timing*summary*.rpt'
+```
+
+See [AMD Vitis 2024.1 sequential build steps](https://docs.amd.com/r/2024.1-English/ug1393-vitis-application-acceleration/Using-to_step-and-Launching-Vivado-Interactively).
+The one-command build above remains available for a fresh full build.
+
+### Testing the grouped kernel on the U55C
 
 The supplied smoke plan `test_vectors/gauresh_u55c_plan.json` contains expected outputs from all nine algorithms. The following command builds a plan on a machine with the Python reference dependencies
 using Ray's committed token IDs. For your benchmark corpus, also pass

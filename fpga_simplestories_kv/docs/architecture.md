@@ -34,18 +34,21 @@ Everything below is synthesizable SystemVerilog under `rtl/`. The list of files 
   per cycle.
   * Every matrix multiply goes through this one unit: fused QKV (256 rows × 4 chunks), O
     (128 × 4), fused gate/up (682 × 4), down (128 × 11) and LM head (4019 × 4).
-  * Each layer streams `Σ rows × chunks` = 5672 weight words. The measured MVU time per
-    processed token is 22752 cycles: 4 × 5672 plus 4 cycles of pipeline fill for each of the
-    16 matrix calls. The LM head adds 16076 + 4 cycles for every token whose logits are needed.
-  * MVU time does not depend on the KV mode, and the regression checks that it stays constant.
-* **`ss_dot32`**: a 32-term dot product. Under `SYNTHESIS` it is a balanced adder tree; in
-  simulation it is a loop, because the tree is very slow in Icarus. Unit tests show the two give
-  identical results.
+  * Each layer streams 5,672 weight words. With 12 clocks of overhead per
+    matrix call, the MVU takes 4 × 5,672 + 16 × 12 = 22,880 clocks per processed
+    token. The LM head adds 16,076 + 12 = 16,088 clocks when logits are needed.
+  * These counts are independent of cache mode. Earlier reports use a shorter pipeline.
+* **`ss_dot32_pipe`** registers both operands, the 32 signed products and each
+  of the five pairwise sum levels. Tags carry row boundaries and scaling data
+  for the MVU, or the key index for attention. An input captured at edge N
+  appears at the output just after edge N+6. The pipeline accepts a vector
+  every clock. The unit test retains `ss_dot32` as a combinational reference.
 * **`ss_rmsnorm`, `ss_rope`, `ss_swiglu`**: element-serial units with LUT ROMs (rsqrt 1536,
   RoPE 512×16, sigmoid 1024). They follow [numerical_spec.md](numerical_spec.md) exactly.
 * **`ss_attention`**: one KV head with its 2 query heads (GQA).
-  * Pass 1 streams the keys, computes two scores per key with `ss_dot32`, keeps a running maximum
-    and stores the scores in a score RAM.
+  * Pass 1 streams the keys, computes two scores per key with `ss_dot32_pipe`, keeps a running maximum
+    and stores the scores in a score RAM. Pass 2 waits for the final key tag
+    to leave the pipeline, even if the input stream had gaps.
   * Pass 2 streams the values, computes `p` with an exp2 LUT and a shift, and accumulates `p·v`.
   * Two 64-bit restoring dividers then compute `floor(2^40/P)`.
   * It accepts one K or V vector per cycle when the cache delivers one per cycle.
@@ -62,6 +65,10 @@ EMB → for each layer: N1 → QKV → ROPE → APP (K,V for both KV heads) → 
 → [last prompt token or decode] NF → LOG (argmax) → EMIT → next token
 ```
 
+* **QKV storage.** Each of the eight heads has two banks of sixteen 16-bit
+  lanes. The MVU writes one lane per result. RoPE updates lanes i and i+16
+  together in the six Q/K heads. Cache and attention still read the original
+  512-bit layout.
 * **Prefill logits:** they are skipped for every prompt token except the last.
 * **Feedback:** each generated token is written to the output RAM with a cycle stamp and fed
   back as the next input.

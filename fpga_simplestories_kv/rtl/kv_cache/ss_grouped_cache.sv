@@ -1,7 +1,7 @@
 // On-chip Gauresh cache: mode 0 INT16, 1 symmetric K4/V4, 2 asymmetric K8/V4,
 // 3 asymmetric K4/V4 (all powers of two); 4/5 symmetric/asymmetric exact K4/V4.
 // Mode is fixed for one inference.
-// One scalar lane per cycle (two cycles for synchronous read and reconstruction).
+// U55C v2: issue one scalar read per clock, then drain before sending the row.
 // CTX is a multiple of 32. The core appends in token order, reads from row zero,
 // and serializes appends and attention reads.
 module ss_grouped_cache #(parameter int CTX=512) (
@@ -63,17 +63,9 @@ module ss_grouped_cache #(parameter int CTX=512) (
     end
   endfunction
 
-  function automatic logic [15:0] decode(input integer code, input logic [MB-1:0] meta);
-    integer x;
-    begin
-      x = (code + group_base(meta)) <<< meta[3:0];
-      decode = x < -32768 ? 16'h8000 : (x > 32767 ? 16'h7fff : x[15:0]);
-    end
-  endfunction
-
   typedef enum logic [4:0] {IDLE, WRITE_TAIL, VALUE_RANGE, VALUE_META, VALUE_ENCODE,
     KEY_FETCH_RANGE, KEY_RANGE, KEY_META, KEY_FETCH_CODE, KEY_ENCODE,
-    READ_FETCH, READ_COLLECT, READ_SEND} state_t;
+    READ_FETCH, READ_DRAIN, READ_SEND} state_t;
   state_t state;
   logic [2:0] head;
   logic is_value;
@@ -118,8 +110,45 @@ module ss_grouped_cache #(parameter int CTX=512) (
   wire [15:0] code_mask = bits_per_code == 16 ? 16'hffff :
                           (bits_per_code == 8 ? 16'hff : 16'hf);
   wire signed [15:0] sample_in = value_side ? x : tail_q;
-  wire [15:0] sample_code = ((is_value ? value_q : key_q) >> bit_offset) & code_mask;
-  wire [MB-1:0] sample_meta = is_value ? value_meta_q : key_meta_q;
+  // U55C v2: the address advances on every issued lane, while the row,
+  // stream and mode stay fixed through READ_DRAIN and READ_SEND.
+  logic [3:0] offset_q, offset_d;
+  logic [15:0] read_word, sample_code, raw_d, raw_q;
+  logic [MB-1:0] mem_meta, sample_meta;
+  logic [3:0] read_v;
+  logic signed [20:0] read_code;
+  logic [23:0] read_mantissa;
+  logic [4:0] read_fraction;
+  logic [15:0] tail_d;
+  logic signed [31:0] shifted;
+  logic [15:0] shifted_out, tail_out;
+  logic simple_v, output_v;
+  logic [4:0] received;
+  wire use_exact = exact_scale && !reading_tail;
+  always_ff @(posedge clk) begin
+    read_v <= rst ? '0 : {read_v[2:0], state == READ_FETCH};
+    offset_q <= bit_offset;
+    // Give the deep memory columns an output register before unpacking.
+    read_word <= is_value ? value_q : key_q;
+    mem_meta <= is_value ? value_meta_q : key_meta_q;
+    offset_d <= offset_q;
+    raw_q <= tail_q;
+
+    sample_code <= (read_word >> offset_d) & code_mask;
+    sample_meta <= mem_meta;
+    raw_d <= raw_q;
+    read_code <= 21'(group_base(sample_meta)) + $signed({5'b0,sample_code});
+    read_mantissa <= sample_meta[28:5];
+    read_fraction <= sample_meta[4:0];
+    tail_d <= raw_d;
+
+    simple_v <= !rst && read_v[3] && !use_exact;
+    shifted <= 32'(read_code) <<< read_fraction[3:0];
+    tail_out <= tail_d;
+    output_v <= simple_v && !rst;
+    shifted_out <= reading_tail ? tail_out :
+                   shifted < -32768 ? 16'h8000 : shifted > 32767 ? 16'h7fff : shifted[15:0];
+  end
   wire making_meta = state == KEY_META || state == VALUE_META;
   wire encoding = state == KEY_ENCODE || state == VALUE_ENCODE;
   logic divider_pending;
@@ -133,17 +162,19 @@ module ss_grouped_cache #(parameter int CTX=512) (
                               : ((state == VALUE_META) ? value_params : key_params);
   wire [15:0] peak = (-(int'(low)) > int'(high)) ? 16'(-int'(low)) : 16'(high);
   wire [15:0] span = symmetric ? peak : 16'(int'(high) - int'(low));
-  wire signed [20:0] read_code = 21'(group_base(sample_meta)) + $signed({5'b0,sample_code});
+  wire exact_v;
   wire [15:0] exact_reconstruction;
   ss_exact4_codec u_exact (
-    .clk, .rst, .start(quant_go), .symmetric, .span,
+    .clk, .rst, .start(quant_go), .symmetric, .making_meta, .span,
     .scale_mantissa(scale_mant), .scale_fraction(scale_frac),
     .operand(making_meta ? low : sample_in),
-    .divisor_mantissa(making_meta ? scale_mant : meta[28:5]),
-    .divisor_fraction(making_meta ? scale_frac : meta[4:0]),
+    // U55C v3: the codec generates new metadata internally before dividing.
+    .divisor_mantissa(meta[28:5]),
+    .divisor_fraction(meta[4:0]),
     .done(quant_done), .rounded_quotient(quant_result),
-    .signed_code(read_code), .read_mantissa(sample_meta[28:5]),
-    .read_fraction(sample_meta[4:0]), .reconstructed(exact_reconstruction));
+    .read_valid(read_v[3] && use_exact), .result_valid(exact_v),
+    .signed_code(read_code), .read_mantissa, .read_fraction,
+    .reconstructed(exact_reconstruction));
   always_ff @(posedge clk) begin
     if (rst || quant_done) divider_pending <= 0;
     else if (quant_go) divider_pending <= 1;
@@ -179,13 +210,13 @@ module ss_grouped_cache #(parameter int CTX=512) (
   end
 
   assign rd_valid = state == READ_SEND;
-  assign rd_active = state == READ_FETCH || state == READ_COLLECT || rd_valid;
+  assign rd_active = state == READ_FETCH || state == READ_DRAIN || rd_valid;
   assign ap_busy = state != IDLE && !rd_active;
 
   always_ff @(posedge clk) begin
     ap_done <= 1'b0;
     if (rst) begin
-      state <= IDLE;
+      state <= IDLE; received <= 0;
       for (int h=0; h<8; h++) sealed_rows[h] <= '0;
       append_cycles <= 0; read_cycles <= 0; read_stalls <= 0; decoded_vectors <= 0;
     end else begin
@@ -243,19 +274,24 @@ module ss_grouped_cache #(parameter int CTX=512) (
             end
           end
         end
-        READ_FETCH: state <= READ_COLLECT;
-        READ_COLLECT: begin
-          if (reading_tail) rd_vec[lane*16 +: 16] <= tail_q;
-          else rd_vec[lane*16 +: 16] <= exact_scale ? exact_reconstruction : decode(int'(sample_code), sample_meta);
+        READ_FETCH: begin
           lane <= lane+1'b1;
-          state <= lane == 31 ? READ_SEND : READ_FETCH;
+          if (lane == 31) state <= READ_DRAIN;
         end
+        READ_DRAIN: ; // the output counter below retires the final lane
         READ_SEND: if (rd_ready) begin
           row <= row+1'b1;
           state <= {1'b0,row}+1'b1 == count ? IDLE : READ_FETCH;
         end
         default: state <= IDLE;
       endcase
+      // After 32 ordered results the first lane is in bits [15:0]. No
+      // variable write index or further shifts while the reader stalls.
+      if (exact_v || output_v) begin
+        rd_vec <= {(exact_v ? exact_reconstruction : shifted_out),rd_vec[511:16]};
+        received <= received + 1'b1;
+        if (received == 31) state <= READ_SEND;
+      end
     end
   end
 endmodule

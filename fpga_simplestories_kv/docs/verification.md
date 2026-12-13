@@ -1,10 +1,30 @@
 # Verification
 
-**Simulator:** Icarus Verilog 12 (`iverilog -g2012`), the only HDL simulator available while
-this was developed. Verilator, Vivado XSim and Questa were not available, and installing
-Verilator was not permitted in this environment.
+## Grouped U55C kernel
 
-**Command:** `python scripts/run_tests.py` runs everything below. It writes
+From `fpga_simplestories_kv`, run `python3 python/check_grouped_kernel.py`
+on Linux with Python 3.8+, Verilator 5, Make and a C++ compiler. This optional
+simulation uses the nine jobs in `test_vectors/gauresh_u55c_plan.json`.
+They share one nine-token prompt. The supplied policies select eight distinct
+hardware modes. The testbench loads weights, runs a second call with weights
+resident, and checks AXI transactions. The script checks the output header,
+32 generated IDs, cycle stamps and guard bytes on each call. Logs go to
+`build/grouped_sim`.
+
+| Algorithm | Original cycles at 2337091 | Initial pipeline cycles (simulation) |
+|---|---:|---:|
+| 1, 4, 5, 8, 9 | 2,548,377 | 2,555,673 |
+| 2, 3 | 3,479,769 | 3,487,065 |
+| 6, 7 | 16,643,641 | 16,650,937 |
+
+Both revisions matched all 288 expected IDs. Each job adds 7,296 simulated
+inference cycles, including 5,120 in matrix operations, 256 in the LM head
+and 1,920 in attention. These results cover the supplied prompt only.
+The V3 grouped build met routed timing at 100 MHz. Board results are pending.
+
+## Icarus Verilog tests
+
+**Command:** `python scripts/run_tests.py` runs the Icarus regression. It writes
 `results/test_summary.json` and logs to `logs/tests/`. Every test is exact: no tolerances.
 
 ## Unit tests (`tb/unit`, vectors from `python/generate_test_vectors.py`)
@@ -12,7 +32,7 @@ Verilator was not permitted in this environment.
 | Test | Device under test | What is checked |
 |---|---|---|
 | `divu` | `ss_divu` | Quotients for random and edge-case operands |
-| `dot32_loop`, `dot32_tree` | `ss_dot32` | Both implementations (simulation loop, synthesis tree) against Python |
+| `dot32_loop`, `dot32_tree` | `ss_dot32`, `ss_dot32_pipe` | Combinational and pipelined results against a signed reference loop, including extreme values, tags, valid gaps and a midstream reset |
 | `mvu` | `ss_mvu` | Random int8 matrices with 1, 4 and 11 chunks, per-row (M, S), and a worst-case magnitude case (±127 weights, x = -32768), against `linear_fx` |
 | `rmsnorm` | `ss_rmsnorm` | Activations from 0 to full scale (including ±32768 extremes and an all-zero vector), random gains, output formats Q.11, Q.10 and Q.8 |
 | `rope` | `ss_rope` | Positions 0, 1, 7, 100 and 511, 6 heads each, with extreme values at 511 |
@@ -59,12 +79,7 @@ random ready/valid stalls and configurable read latency, and check the 4 KB rule
 * **`ss_kvbench_kernel`:** all 7 modes back to back. The attention outputs must be bit-exact
   against `kvbench_reference.py`, and the write traffic must equal the analytic value.
 
-## Not verified here
+## Hardware verification still required
 
-* The Vivado/Vitis flow (`u55c/kernel/package_kernel.tcl`, `u55c/scripts/*`), XRT host
-  compilation and any hardware run. No AMD tools, no C++ compiler and no U55C were available.
-  These are written to the documented flows but are untested; see
-  [u55c_deployment.md](u55c_deployment.md).
-* Synthesis-only behavior (inferred RAM styles, the `SYNTHESIS` dot-product tree inside the full
-  design, timing). The tree is checked standalone (`dot32_tree`) but is not simulated inside the
-  full model.
+Check RAM inference, resource utilization, congestion, routed timing and
+device execution on the U55C. See [U55C deployment](u55c_deployment.md).
