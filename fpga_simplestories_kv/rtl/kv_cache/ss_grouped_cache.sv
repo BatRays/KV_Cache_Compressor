@@ -27,13 +27,20 @@ module ss_grouped_cache #(parameter int CTX=512) (
   // Fixed SRAM reservation for one runtime-selectable bitstream.
   assign phys_bytes = (ROWS * (32*32 + 2*MB) + 8*32*32*16) / 8;
 
+  // Both callers pass signed 16-bit cache values and shifts in 0..13.
+  // Round the unsigned magnitude to nearest with ties to even, then
+  // restore the sign. This also handles -32768 and a zero shift.
   function automatic integer round_even(input integer x, input integer shift);
-    integer q, remn, step;
+    logic [15:0] magnitude;
+    logic [28:0] aligned;
+    logic [15:0] rounded;
     begin
-      q = x >>> shift;
-      step = 1 << shift;
-      remn = x - (q <<< shift);
-      round_even = q + ((2*remn > step) || ((2*remn == step) && q[0]));
+      magnitude = x[15] ? (16'd0 - x[15:0]) : x[15:0];
+      aligned = {magnitude,13'd0} >> shift[3:0];
+      rounded = aligned[28:13];
+      if (aligned[12] && ((|aligned[11:0]) || aligned[13]))
+        rounded = rounded + 16'd1;
+      round_even = x[15] ? -$signed({16'd0,rounded}) : $signed({16'd0,rounded});
     end
   endfunction
 

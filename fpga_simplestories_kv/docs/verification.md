@@ -20,7 +20,45 @@ resident, and checks AXI transactions. The script checks the output header,
 Both revisions matched all 288 expected IDs. Each job adds 7,296 simulated
 inference cycles, including 5,120 in matrix operations, 256 in the LM head
 and 1,920 in attention. These results cover the supplied prompt only.
-The V3 grouped build met routed timing at 100 MHz. Board results are pending.
+The simulation table predates the board fixes described below.
+
+### V5 board results
+
+On 2026-12-13 the grouped kernel passed routed timing on EWS at 100 MHz
+DATA_CLK (setup slack 0.000 ns and hold slack +0.009 ns). On hft01, the
+U55C matched all nine jobs twice and passed 144 separate regression calls
+across eight formats and nine prompt lengths.
+
+V3 produced incorrect outputs on hardware. In post-synthesis simulation,
+heads 0 and 2 failed in the attention block. V4 gave the two query heads
+separate value paths and wrote the four output banks in a fixed lane order.
+All 256 tested lanes matched. V5 corrected signed rounding in the scalar
+power-of-two modes. It rounds the magnitude to nearest with ties to even
+and restores the sign. The post-synthesis cache test then passed all eight
+modes, including negative keys and values.
+
+The [benchmark](u55c_deployment.md#v5-benchmark-on-hft01) measured seven
+prompts of 9, 32, 33, 64, 65, 128 and 129 tokens. After one warm-up per
+prompt and mode, five calls per pair gave 280 timed calls. All 336 outputs
+matched the corresponding format reference. A8 and A9 selected modes
+offline and reuse those measurements. Policy selection time is excluded.
+
+| Algorithm | Mean live KV reduction vs. INT16 | Core time / INT16 |
+|---|---:|---:|
+| 1 | 0% | 1.00x |
+| 2, 3 | 62.95% | 1.27x to 1.34x |
+| 4 | 62.95% | 1.00x |
+| 5, 8 | 53.46% | 1.00x |
+| 6 | 22.04% | 5.11x to 14.92x |
+| 7 | 53.51% | 5.11x to 14.92x |
+| 9 | 57.25% | 1.00x |
+
+Each prompt has equal weight in the mean. Core time ratios compare median
+cycles for the same prompt. On the 129-token case, A4 used 56,640 live
+bytes versus 179,520 for INT16. Each took 13,312,769 core cycles. The
+declared physical cache capacity remained 1,047,488 bytes for every mode.
+A4 produced a different continuation from INT16 on six of seven prompts.
+These synthetic boundary tests cannot establish language quality.
 
 ## Icarus Verilog tests
 
@@ -79,7 +117,7 @@ random ready/valid stalls and configurable read latency, and check the 4 KB rule
 * **`ss_kvbench_kernel`:** all 7 modes back to back. The attention outputs must be bit-exact
   against `kvbench_reference.py`, and the write traffic must equal the analytic value.
 
-## Hardware verification still required
+## Other kernels
 
-Check RAM inference, resource utilization, congestion, routed timing and
-device execution on the U55C. See [U55C deployment](u55c_deployment.md).
+The board results above apply only to `ss_llm_grouped`. The original BRAM,
+HBM and synthetic kernels still require separate board verification.

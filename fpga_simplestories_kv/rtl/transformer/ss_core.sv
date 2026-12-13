@@ -212,6 +212,18 @@ module ss_core #(
   assign rd_stream = {layer, sub[0], att_kind};
   assign rd_count  = ($clog2(CTX)+1)'(pos + 1'b1);
 
+  // U55C v4 candidate. Each full head arrives in lane order 0..31.
+  // Use four fixed destinations. After 32 writes the first sample is
+  // in bits 15:0. The output projection starts only after both pairs.
+  // BEGIN attention banks
+  for (genvar h = 0; h < 4; h++) begin : g_attention_bank
+    always_ff @(posedge clk) begin
+      if (!rst && att_ov && {sub[0], att_oi[5]} == h[1:0])
+        ATTc[h] <= {att_oval, ATTc[h][511:16]};
+    end
+  end
+  // END attention banks
+
   // ------------------------------------------------------------ KV append --
   // sub: 0 = K head 0, 1 = K head 1, 2 = V head 0, 3 = V head 1
   assign ap_vec = QKVc[{1'b1, sub[1], sub[0]}];  // 4 + h (K) or 6 + h (V)
@@ -309,7 +321,6 @@ module ss_core #(
       // ---------------- buffer write ports (independent of state) ----------------
       if (nrm_yv) Hc[nrm_yi[6:5]][{nrm_yi[4:0], 4'd0} +: 16] <= nrm_y;
       if (swi_wv) Ac[swi_wi[8:5]][{swi_wi[4:0], 4'd0} +: 16] <= swi_wval;
-      if (att_ov) ATTc[{sub[0], att_oi[5]}][{att_oi[4:0], 4'd0} +: 16] <= att_oval;
       if (y_valid) begin
         case (dst_r)
           DST_QKV:  ;  // g_qkv_head owns the banked writes above

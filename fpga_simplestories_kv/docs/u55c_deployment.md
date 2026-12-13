@@ -1,8 +1,9 @@
 # Alveo U55C deployment
 
-> **Status.** The revised grouped kernel passed the [RTL simulation](verification.md).
-> The grouped EWS build met routed timing at 100 MHz on clock 0 (DATA_CLK).
-> Worst setup slack was +0.003 ns and worst hold slack was +0.009 ns. U55C testing is pending.
+> **V5 status.** The grouped EWS build met routed timing at 100 MHz on
+> clock 0 (DATA_CLK). The [U55C tests](verification.md#v5-board-results)
+> passed on hft01. To reproduce the seven workloads, see the
+> [V5 benchmark](#v5-benchmark-on-hft01).
 
 For the first EWS run of the revised RTL, **start at [EWS placement check](#ews-placement-check-for-the-revised-rtl)**.
 The full build commands elsewhere in this guide proceed directly to routing.
@@ -196,7 +197,7 @@ scp.exe $src "${netid}@home-migration.ews.illinois.edu:/home/${netid}/"
 #### 2. Run through placement on EWS
 
 Paste this block into a FastX Linux terminal once. It creates a new
-`pipeline-v3-100mhz` directory. If the directory exists, the block stops so it
+`pipeline-v5-100mhz` directory. If the directory exists, the block stops so it
 cannot overwrite an earlier run. Windows line endings are removed from
 the transferred build scripts in this new directory.
 
@@ -205,8 +206,8 @@ the transferred build scripts in this new directory.
   set -e
   test -s "$HOME/IE421-pipeline-source.tar.gz" || { echo "Upload the source archive to Home first."; exit 1; }
   mkdir -p "$HOME/ie421-u55c"
-  mkdir "$HOME/ie421-u55c/pipeline-v3-100mhz"
-  cd "$HOME/ie421-u55c/pipeline-v3-100mhz"
+  mkdir "$HOME/ie421-u55c/pipeline-v5-100mhz"
+  cd "$HOME/ie421-u55c/pipeline-v5-100mhz"
   tar -xzf "$HOME/IE421-pipeline-source.tar.gz"
   sed -i 's/\r$//' u55c/scripts/*.sh u55c/configs/*.cfg rtl/filelist.f
   hostname -f > place-host.txt
@@ -222,7 +223,7 @@ Use these commands in any new EWS terminal to follow the same log. Press
 starting a background job. A server reboot can terminate it.
 
 ```bash
-cd "$HOME/ie421-u55c/pipeline-v3-100mhz" && tail -n 8 -F place.log
+cd "$HOME/ie421-u55c/pipeline-v5-100mhz" && tail -n 8 -F place.log
 ```
 
 Wait for `PLACEMENT COMPLETE`. The planned stop produces a checkpoint and
@@ -231,9 +232,9 @@ first error in `place.log` before retrying. To view the first paths and
 collect the reports for review, run the following commands.
 
 ```bash
-cd "$HOME/ie421-u55c/pipeline-v3-100mhz" &&
+cd "$HOME/ie421-u55c/pipeline-v5-100mhz" &&
   grep -m 3 '^Slack' build/u55c/placement/critical_paths.rpt
-tar -czf "$HOME/IE421-pipeline-reports.tar.gz" -C "$HOME/ie421-u55c/pipeline-v3-100mhz/build/u55c/placement" \
+tar -czf "$HOME/IE421-pipeline-reports.tar.gz" -C "$HOME/ie421-u55c/pipeline-v5-100mhz/build/u55c/placement" \
   critical_paths.rpt congestion.rpt fanout.rpt utilization.rpt
 ```
 
@@ -251,21 +252,21 @@ command verifies the files and reuses the Vitis project. The saved
 `placed.dcp` alone cannot substitute for that project. Launch only once.
 
 ```bash
-cd "$HOME/ie421-u55c/pipeline-v3-100mhz" && (
+cd "$HOME/ie421-u55c/pipeline-v5-100mhz" && (
   hostname -f > route-host.txt
   nohup bash -l u55c/scripts/build_grouped_ews.sh --resume-route > route.log 2>&1 < /dev/null &
   echo "$!" > route.pid
 )
-tail -n 8 -F "$HOME/ie421-u55c/pipeline-v3-100mhz/route.log"
+tail -n 8 -F "$HOME/ie421-u55c/pipeline-v5-100mhz/route.log"
 ```
 
 After the link finishes, leave the log with **Ctrl+C**. Check for the
 new binary and review the final timing summary before transferring to a board.
 
 ```bash
-cd "$HOME/ie421-u55c/pipeline-v3-100mhz" &&
+cd "$HOME/ie421-u55c/pipeline-v5-100mhz" &&
   ls -lh build/u55c/ss_llm_grouped_hw.xclbin
-find "$HOME/ie421-u55c/pipeline-v3-100mhz/build/u55c" -iname '*timing*summary*.rpt'
+find "$HOME/ie421-u55c/pipeline-v5-100mhz/build/u55c" -iname '*timing*summary*.rpt'
 ```
 
 See [AMD Vitis 2024.1 sequential build steps](https://docs.amd.com/r/2024.1-English/ug1393-vitis-application-acceleration/Using-to_step-and-Launching-Vivado-Interactively).
@@ -302,3 +303,34 @@ and PCA tile workspace. At CTX=512 those arrays occupy 1,047,488 bytes by declar
 report for mapped BRAM/URAM and DSP usage. The external KV bus counters do not
 measure on-chip accesses. For speed, compare the kernel's prefill/decode and per-token
 cycle counters at the achieved clock, and report host wall time separately.
+
+### V5 benchmark on hft01
+
+From `fpga_simplestories_kv`, place the grouped V5 xclbin from EWS at
+`build/u55c/ss_llm_grouped_hw.xclbin` or pass its location with `--xclbin`.
+Use the board while it is available to you. The runner expects the single
+U55C at `0000:83:00.1` on hft01 and checks its health and idle state.
+
+```bash
+source /opt/xilinx/xrt/setup.sh
+make -C u55c/host
+python3 python/benchmark_u55c_v5.py --run
+```
+
+The default SHA-256 is the tested V5 image
+`a796feefa5b208588db355310dd65483e8c0358b0aa6b70f5ab855f201f5f439`.
+For a fresh build, record the hash on EWS with
+`sha256sum build/u55c/ss_llm_grouped_hw.xclbin` and pass the resulting
+64-digit hash via `--expected-sha256` on hft01.
+
+The runner uses the standard library and `test_vectors/u55c_v5_cases.json`.
+It checks 32 generated token IDs against the reference for each mode.
+It also verifies the clock and excludes the first call per mode from the
+medians. Each run creates a new folder and ZIP under `build/u55c`. If
+the host returns no new row for 90 seconds, the runner stops the attempt
+and keeps the partial output for diagnosis.
+
+Look for `V5 BENCHMARK COMPLETE` and 56 valid groups. Use `modes.csv` for
+the independent measurements and `algorithms.csv` for the nine algorithm
+labels. Prefill includes the first generated token, so the decode rate
+uses 31 tokens. See [the results and limits](verification.md#v5-board-results).

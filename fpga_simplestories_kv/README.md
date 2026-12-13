@@ -9,17 +9,17 @@ This is a synthesizable SystemVerilog implementation of the pretrained
 * a KV cache with seven storage modes: INT16, INT8, INT4, group-wise INT4, power-of-two INT4,
   K8V4 and K4V8.
 
-The design targets the AMD Alveo U55C (Vitis RTL kernels, HBM).
+The separate `ss_llm_grouped` kernel implements eight cache formats for
+nine algorithms. The V5 build met timing at 100 MHz and passed the nine
+algorithm checks and 144 regression calls on the Alveo U55C. See
+[hardware verification](docs/verification.md#v5-board-results) and the
+[build and benchmark instructions](docs/u55c_deployment.md).
 
-**What is verified, and how:** every result in this repository comes from RTL simulation in
-Icarus Verilog or from the Python reference models. The RTL is bit-exact against a fixed-point
-Python model in every mode: generated tokens, every intermediate tensor, and the KV-cache memory
-image. That model in turn tracks the float model. With the uncompressed cache, the fixed-point
-perplexity is 11.731 against 11.715 for float.
-
-**What is not done:** the FPGA tool flow and the hardware runs. No AMD tools or U55C were
-available, so the repository contains **no** FPGA timing, resource or hardware performance
-numbers. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+The original seven-mode Icarus simulations matched the fixed-point Python
+model on generated tokens, intermediate tensors and KV-cache images.
+The uncompressed fixed-point model had perplexity 11.731
+versus 11.715 for float. The grouped board checks compare generated tokens
+against each format's own fixed-point reference.
 
 ## Layout
 
