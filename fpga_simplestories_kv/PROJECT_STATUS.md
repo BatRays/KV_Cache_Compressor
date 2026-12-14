@@ -84,21 +84,11 @@ This is the running progress log. Newest entries are at the bottom of each secti
   synthesis TCL, the XRT host (`u55c/host/host.cpp`) and the build/run scripts. No
   Vivado/Vitis/XRT, no C++ compiler and no U55C are available here.
 
-### M8 - Grouped kernel V5 on Alveo U55C (2026-12-13)
-
-The grouped `ss_llm_grouped` build passed routed timing at 100 MHz. On
-hft01, all nine algorithms passed the supplied board plan twice. A separate
-regression passed 144 checks across eight modes and nine prompts. The
-seven-workload benchmark completed 280 measured calls after 56 warm-ups.
-See [verification](docs/verification.md#v5-board-results) and
-[deployment](docs/u55c_deployment.md).
-
-The earlier environment and M7 notes describe the original simulation
-milestone. These board results cover the grouped kernel only.
-
-## Open items
-
-* Evaluate output quality on held-out text separately from token-level
-  hardware verification.
-* Use implementation reports to compare physical resources. Live KV bytes
-  describe data stored for the current context.
+## Open items / blockers
+* **Hardware stages need access to AMD tools and a U55C:** Vivado synthesis and timing, Vitis
+  packaging and linking, host compilation, and execution. Run them in this order:
+  `u55c/scripts/check_env.sh`, `build_xo.sh`, `build_xclbin.sh`, `run_hw.sh`
+  (docs/u55c_deployment.md).
+* **No FPGA resource, timing or hardware throughput numbers exist yet.** None are claimed.
+* **Verilator was not used:** its installation was blocked by the session permission policy.
+  Icarus is the only simulator used.

@@ -1,0 +1,266 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B",
+  "device": "mps",
+  "tier": 2,
+  "W": 10,
+  "per_context": {
+    "short_prose": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 0.7625882884103374,
+      "conf_loss": 0.9442119996059484,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "ratio": 2.5,
+      "bits": 832.0,
+      "net": 52.374117115896624
+    },
+    "long_docs": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 1.007720933442502,
+      "conf_loss": 1.033468499609147,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "ratio": 2.5,
+      "bits": 832.0,
+      "net": 49.92279066557498
+    },
+    "code": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 0.5330099417504286,
+      "conf_loss": 0.7237229933602096,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "ratio": 2.5,
+      "bits": 832.0,
+      "net": 54.669900582495714
+    },
+    "numeric": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": -0.09122695266005065,
+      "conf_loss": 0.5591612741828289,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "ratio": 2.5,
+      "bits": 832.0,
+      "net": 60.912269526600504
+    },
+    "retrieval": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 0.0,
+      "conf_loss": 2.2222222222222143,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "ratio": 2.5,
+      "bits": 832.0,
+      "net": 60.0
+    }
+  },
+  "selection_winners": {
+    "short_prose": "k8v4_asym_pow2",
+    "long_docs": "k8v4_asym_pow2",
+    "code": "k8v4_asym_pow2",
+    "numeric": "k8v4_asym_pow2",
+    "retrieval": "k8v4_asym_pow2"
+  },
+  "selection_universal": "k8v4_asym_pow2",
+  "universal": {
+    "config": {
+      "name": "k8v4_asym_pow2",
+      "k_bits": 8,
+      "v_bits": 4,
+      "k_dims": 64,
+      "v_dims": 64,
+      "symmetric": false,
+      "pow2_scale": true,
+      "key_grouping": "per-channel",
+      "Gk": 32,
+      "Gv": 32
+    },
+    "sel_loss": {
+      "short_prose": 0.7625882884103374,
+      "long_docs": 1.007720933442502,
+      "code": 0.5330099417504286,
+      "numeric": -0.09122695266005065,
+      "retrieval": 0.0
+    },
+    "conf_loss": {
+      "short_prose": 0.9442119996059484,
+      "long_docs": 1.033468499609147,
+      "code": 0.7237229933602096,
+      "numeric": 0.5591612741828289,
+      "retrieval": 2.2222222222222143
+    },
+    "mem_saved": 60.0,
+    "compute_rel": 1.0,
+    "mean_net": 55.57581557811356
+  },
+  "detector": {
+    "thresholds": {
+      "t_code": 0.04232970785174346,
+      "t_num": 0.0543944129425944,
+      "t_long": 2048
+    },
+    "policy": {
+      "code": "k8v4_asym_pow2",
+      "numeric": "k8v4_asym_pow2",
+      "long_docs": "k8v4_asym_pow2",
+      "short_prose": "k8v4_asym_pow2"
+    },
+    "rules": [
+      "code_frac > t_code -> code",
+      "digit_frac > t_num -> numeric/retrieval (more conservative)",
+      "tokens >= t_long -> long_docs",
+      "else -> short_prose"
+    ]
+  },
+  "confirmation": {
+    "detector": {
+      "short_prose": 1.0,
+      "long_docs": 1.0,
+      "code": 1.0,
+      "numeric": 0.125,
+      "retrieval": 0.0,
+      "overall": 0.10952380952380952
+    },
+    "adaptive": {
+      "loss": {
+        "short_prose": 0.9442119996059484,
+        "long_docs": 1.033468499609147,
+        "code": 0.7237229933602096,
+        "numeric": 0.5591612741828289,
+        "retrieval": 2.2222222222222143
+      },
+      "mem_saved_per_context": {
+        "short_prose": 60.0,
+        "long_docs": 60.0,
+        "code": 60.0,
+        "numeric": 60.0,
+        "retrieval": 60.0
+      },
+      "mem_saved_avg": 60.0,
+      "worst_loss": 2.2222222222222143
+    },
+    "universal": {
+      "config": "k8v4_asym_pow2",
+      "loss": {
+        "short_prose": 0.9442119996059484,
+        "long_docs": 1.033468499609147,
+        "code": 0.7237229933602096,
+        "numeric": 0.5591612741828289,
+        "retrieval": 2.2222222222222143
+      },
+      "mem_saved_avg": 60.0,
+      "worst_loss": 2.2222222222222143
+    }
+  },
+  "replacements": [],
+  "robustness": {
+    "W5": {
+      "short_prose": "k4v4_asym_pow2",
+      "long_docs": "k8v4_asym_pow2",
+      "code": "k4v4_asym_pow2",
+      "numeric": "k4v4_asym_pow2",
+      "retrieval": "k8v4_asym_pow2",
+      "universal": "k8v4_asym_pow2"
+    },
+    "W10": {
+      "short_prose": "k8v4_asym_pow2",
+      "long_docs": "k8v4_asym_pow2",
+      "code": "k8v4_asym_pow2",
+      "numeric": "k8v4_asym_pow2",
+      "retrieval": "k8v4_asym_pow2",
+      "universal": "k8v4_asym_pow2"
+    },
+    "W20": {
+      "short_prose": "k8v8_sym_pow2",
+      "long_docs": "k8v8_sym_pow2",
+      "code": "k8v4_asym_pow2",
+      "numeric": "k8v4_asym_pow2",
+      "retrieval": "k8v4_asym_pow2",
+      "universal": "k8v4_asym_pow2"
+    }
+  },
+  "recommendation": "universal",
+  "adaptive_mem_gain_pts": 0.0,
+  "kept_retrieval_lengths": {
+    "passkey": [
+      1024,
+      2048,
+      4096
+    ],
+    "kv_retrieval": [
+      1024,
+      2048,
+      4096
+    ]
+  },
+  "funnel": [
+    "fp",
+    "int16",
+    "k8v8_sym_exact",
+    "k8v8_sym_pow2",
+    "k8v8_asym_exact",
+    "k8v8_asym_pow2",
+    "k4v4_asym_exact",
+    "k4v4_asym_pow2",
+    "k8v4_asym_exact",
+    "k8v4_asym_pow2",
+    "k4v8_asym_exact",
+    "k4v8_asym_pow2"
+  ]
+}

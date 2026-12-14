@@ -1,0 +1,18 @@
+{
+  "weights": {
+    "offset": 0,
+    "words": 38764,
+    "word_bytes": 32
+  },
+  "rowscale": {
+    "offset": 1240448,
+    "entries": 8795,
+    "entry_bytes": 4
+  },
+  "gamma": {
+    "offset": 1275648,
+    "entries": 1152,
+    "entry_bytes": 2
+  },
+  "total_bytes": 1277952
+}

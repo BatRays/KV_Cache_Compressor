@@ -2,7 +2,7 @@
 
 [Return to the report](../README.md) · [Data guide](../data/README.md)
 
-Run the commands below **from the folder containing the report**, `fpga_simplestories_kv/results/hft01_v5/`. The analysis reads the preserved captures and leaves them unchanged.
+Run the commands below **from the folder containing the report**, `sam-ews/fpga_simplestories_kv/results/hft01_v5/`. The analysis reads the preserved captures and leaves them unchanged.
 
 ## 1. Verify the results without installing packages
 
@@ -27,7 +27,7 @@ $python = Join-Path $envDir "Scripts\python.exe"
 & $python scripts/plots.py --out "$HOME\ie421-v5-figures"
 ```
 
-Only Matplotlib and NumPy are needed to draw the four figures. For the local replay, use the [V5 repository snapshot](https://github.com/BatRays/KV_Cache_Compressor/tree/57784df355aa315640956c2eb337609b815d1916) or a checkout with the same model, reference code, policy files and prebuilt XCLBIN. If running from an extracted copy outside the checkout, append `--repo` followed by the checkout root.
+Only Matplotlib and NumPy are needed to draw the four figures. The local replay finds the V5 files automatically. If you pass `--repo` explicitly, use the path to `sam-ews/`, the directory containing the V5 copies of `algorithms/`, `results/` and `fpga_simplestories_kv/`.
 
 ```powershell
 & $python scripts/reproduce.py --out "$HOME\ie421-v5-replay"

@@ -41,8 +41,15 @@ module ss_attention #(
 `include "ss_params.svh"
 `include "ss_func.svh"
   localparam int TW  = $clog2(CTX) + 1;
+  localparam int PW  = 16 + TW;                 // width of P (sum of p <= CTX * 2^15)
+  localparam int AW  = 32 + TW;                 // width of acc
+
   localparam logic [2:0] S_IDLE = 0, S_K = 1, S_KDRAIN = 2, S_V = 3, S_DIV = 4, S_OUT = 5;
   logic [2:0] st;
+
+  // exp2 LUT (distributed ROM, asynchronous read)
+  logic [15:0] exp_lut [0:255];
+  initial $readmemh(EXP_INIT, exp_lut);
 
   // score RAM: {z2_1, z2_0}
   logic                  s_we;
@@ -55,16 +62,10 @@ module ss_attention #(
   logic signed [31:0] zmax0, zmax1;
 
   // ------------------------------------------------------------- pass 1 --
-  // U55C: both query heads accept the same key on the same clock. Share
-  // the valid/index result from head 0, including bubbles from the KV reader.
-  wire accept_key = (st == S_K) && kv_valid && kv_ready;
+  logic signed [47:0] dot0, dot1;
+  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot0 (.a(q0), .b(kv_vec), .y(dot0));
+  ss_dot32 #(.AW(16), .BW(16), .OW(48)) u_dot1 (.a(q1), .b(kv_vec), .y(dot1));
   logic k1_v; logic [TW-1:0] k1_t; logic signed [47:0] k1_z0, k1_z1;
-  ss_dot32_pipe #(.AW(16), .BW(16), .OW(48), .TAG_W(TW)) u_dot0 (
-    .clk, .rst, .in_valid(accept_key), .in_tag(t_in), .a(q0), .b(kv_vec),
-    .out_valid(k1_v), .out_tag(k1_t), .y(k1_z0));
-  ss_dot32_pipe #(.AW(16), .BW(16), .OW(48)) u_dot1 (
-    .clk, .rst, .in_valid(accept_key), .in_tag(1'b0), .a(q1), .b(kv_vec),
-    .out_valid(), .out_tag(), .y(k1_z1));
   logic signed [63:0] zs0, zs1;
   logic signed [31:0] z20, z21;
   always @* begin
@@ -81,8 +82,23 @@ module ss_attention #(
   // p generator: reads scores sequentially, pushes {p1, p0} into a 4-deep FIFO
   logic [TW-1:0] g_t;           // next score address to issue
   logic          g_inflight;    // read issued last cycle
+  logic [16:0]   fifo_p0 [0:3], fifo_p1 [0:3];
   logic [1:0]    f_wp, f_rp;
   logic [2:0]    f_cnt;
+  function automatic logic [16:0] exp2neg(input logic signed [31:0] zmax, input logic signed [31:0] z);
+    logic [31:0] dd; logic [23:0] ip; logic [7:0] f; logic [16:0] l;
+    begin
+      dd = zmax - z; ip = dd[31:8]; f = dd[7:0]; l = {1'b0, exp_lut[f]};
+      if (ip >= 16)      exp2neg = '0;
+      else if (ip == 0)  exp2neg = l;
+      else               exp2neg = (l + (17'd1 << (ip[3:0] - 1))) >> ip[3:0];
+    end
+  endfunction
+  logic [16:0] gp0, gp1;
+  always @* begin
+    gp0 = exp2neg(zmax0, $signed(s_rdata[31:0]));
+    gp1 = exp2neg(zmax1, $signed(s_rdata[63:32]));
+  end
   logic g_issue;
   assign g_issue = (st == S_V) && (g_t < n_ctx) && ({1'b0, f_cnt} + {3'd0, g_inflight} < 4'd3);
   assign s_raddr = g_t[TW-2:0];
@@ -91,26 +107,27 @@ module ss_attention #(
   assign kv_ready = (st == S_K) || (st == S_V && f_cnt != 0);
   logic v_fire;
   assign v_fire = (st == S_V) && kv_valid && (f_cnt != 0);
-  // U55C v4 candidate. Compute both outputs with identical local logic.
-  // Only the cache handshake, FIFO pointers and read index are shared.
-  // Select between registered results, after multiplication and rounding.
-  wire begin_values = (st == S_KDRAIN) && k1_v && (k1_t == n_ctx - 1);
-  logic div_start, div_done0, div_done1;
-  logic [5:0] oi;
-  wire signed [15:0] result0, result1;
+  logic [16:0] cp0, cp1;
+  assign cp0 = fifo_p0[f_rp];
+  assign cp1 = fifo_p1[f_rp];
+  logic signed [AW-1:0] acc0 [0:31], acc1 [0:31];
+  logic [PW-1:0] P0, P1;
 
-  ss_attention_value #(.TW(TW), .EXP_INIT(EXP_INIT)) u_value0 (
-    .clk, .rst, .clear(begin_values), .push(g_inflight && st == S_V),
-    .wp(f_wp), .rp(f_rp), .zmax(zmax0), .score(s_rdata[31:0]),
-    .take(v_fire), .values(kv_vec), .div_start, .div_done(div_done0),
-    .emit(st == S_OUT), .lane(oi[4:0]), .result(result0));
-  ss_attention_value #(.TW(TW), .EXP_INIT(EXP_INIT)) u_value1 (
-    .clk, .rst, .clear(begin_values), .push(g_inflight && st == S_V),
-    .wp(f_wp), .rp(f_rp), .zmax(zmax1), .score(s_rdata[63:32]),
-    .take(v_fire), .values(kv_vec), .div_start, .div_done(div_done1),
-    .emit(st == S_OUT), .lane(oi[4:0]), .result(result1));
+  // ------------------------------------------------------------ dividers --
+  logic div_start, div_done0, div_done1, div_busy0, div_busy1;
+  logic [40:0] inv0, inv1;
+  ss_divu #(.NW(41), .DW(PW)) u_div0 (.clk(clk), .rst(rst), .start(div_start), .n(41'h100_0000_0000),
+    .d(P0), .busy(div_busy0), .done(div_done0), .q(inv0));
+  ss_divu #(.NW(41), .DW(PW)) u_div1 (.clk(clk), .rst(rst), .start(div_start), .n(41'h100_0000_0000),
+    .d(P1), .busy(div_busy1), .done(div_done1), .q(inv1));
 
-  assign o_val = o_idx[5] ? result1 : result0;
+  // ------------------------------------------------------------- output --
+  logic [6:0] oi;
+  logic signed [63:0] oprod;
+  always @* begin
+    if (oi[5]) oprod = $signed(acc1[oi[4:0]]) * $signed({1'b0, inv1[26:0]});
+    else       oprod = $signed(acc0[oi[4:0]]) * $signed({1'b0, inv0[26:0]});
+  end
 
   assign busy = (st != S_IDLE);
 
@@ -119,6 +136,7 @@ module ss_attention #(
     kv_req  <= 1'b0;
     o_valid <= 1'b0;
     div_start <= 1'b0;
+    k1_v    <= 1'b0;
     if (rst) begin
       st <= S_IDLE; cnt_kpass <= '0; cnt_vpass <= '0;
     end else begin
@@ -129,19 +147,18 @@ module ss_attention #(
         // ---- pass 1: keys ----
         S_K: begin
           cnt_kpass <= cnt_kpass + 1'b1;
-          if (accept_key) begin
+          if (kv_valid) begin
+            k1_v <= 1'b1; k1_t <= t_in; k1_z0 <= dot0; k1_z1 <= dot1;
             t_in <= t_in + 1'b1;
             if (t_in == n_ctx - 1) st <= S_KDRAIN;
           end
         end
-        S_KDRAIN: begin
+        S_KDRAIN: begin                       // last score written this cycle
           cnt_kpass <= cnt_kpass + 1'b1;
-          // Wait for the final *output* tag. This is also the clock edge
-          // that commits the last score and updates the running maximum.
-          if (begin_values) begin
-            st <= S_V; kv_req <= 1'b1; kv_kind <= 1'b1; t_in <= '0;
-            g_t <= '0; g_inflight <= 1'b0; f_wp <= '0; f_rp <= '0; f_cnt <= '0;
-          end
+          st <= S_V; kv_req <= 1'b1; kv_kind <= 1'b1; t_in <= '0;
+          g_t <= '0; g_inflight <= 1'b0; f_wp <= '0; f_rp <= '0; f_cnt <= '0;
+          P0 <= '0; P1 <= '0;
+          for (int d = 0; d < 32; d++) begin acc0[d] <= '0; acc1[d] <= '0; end
         end
         // ---- pass 2: values ----
         S_V: begin
@@ -149,24 +166,32 @@ module ss_attention #(
           // generator
           g_inflight <= g_issue;
           if (g_issue) g_t <= g_t + 1'b1;
-          if (g_inflight) f_wp <= f_wp + 1'b1;
+          if (g_inflight) begin
+            fifo_p0[f_wp] <= gp0; fifo_p1[f_wp] <= gp1; f_wp <= f_wp + 1'b1;
+          end
           // consumer
           if (v_fire) begin
             f_rp <= f_rp + 1'b1;
+            P0 <= P0 + PW'(cp0); P1 <= P1 + PW'(cp1);
+            for (int d = 0; d < 32; d++) begin
+              acc0[d] <= acc0[d] + $signed({1'b0, cp0}) * $signed(kv_vec[d*16 +: 16]);
+              acc1[d] <= acc1[d] + $signed({1'b0, cp1}) * $signed(kv_vec[d*16 +: 16]);
+            end
             t_in <= t_in + 1'b1;
             if (t_in == n_ctx - 1) begin st <= S_DIV; div_start <= 1'b1; end
           end
           f_cnt <= f_cnt + {2'd0, g_inflight} - {2'd0, v_fire};
         end
-        S_DIV: if (div_done0 && div_done1) begin st <= S_OUT; oi <= '0; end
+        S_DIV: if (div_done0) begin st <= S_OUT; oi <= '0; end
         S_OUT: begin
           o_valid <= 1'b1; o_idx <= oi[5:0];
+          o_val   <= sat16(rsr64(oprod, 7'(INV_SHIFT)));
           oi <= oi + 1'b1;
           if (oi == 63) begin st <= S_IDLE; done <= 1'b1; end
         end
         default: st <= S_IDLE;
       endcase
-      // Update the maximum only for completed scores.
+      // pass-1 score pipeline stage 2 (runs one cycle behind acceptance)
       if (k1_v) begin
         if (k1_t == 0) begin zmax0 <= z20; zmax1 <= z21; end
         else begin
@@ -175,60 +200,5 @@ module ss_attention #(
         end
       end
     end
-  end
-endmodule
-
-// One member of a query pair. Both use a fixed-latency divider started
-// on the same edge. Accumulators are cleared once per new value stream.
-(* keep_hierarchy = "yes" *)
-module ss_attention_value #(
-  parameter int TW = 10,
-  parameter EXP_INIT = "exp2_lut.hex"
-) (
-  input  logic clk, rst, clear, push, take, div_start, emit,
-  input  logic [1:0] wp, rp,
-  input  logic signed [31:0] zmax, score,
-  input  logic [511:0] values,
-  input  logic [4:0] lane,
-  output logic div_done,
-  output logic signed [15:0] result
-);
-`include "ss_params.svh"
-`include "ss_func.svh"
-  localparam int PW = 16 + TW;
-  localparam int AW = 32 + TW;
-  logic [15:0] exp_lut [0:255];
-  initial $readmemh(EXP_INIT, exp_lut);
-  function automatic logic [16:0] exp2neg(input logic signed [31:0] zmax, input logic signed [31:0] z);
-    logic [31:0] dd; logic [23:0] ip; logic [7:0] f; logic [16:0] l;
-    begin
-      dd = zmax - z; ip = dd[31:8]; f = dd[7:0]; l = {1'b0, exp_lut[f]};
-      if (ip >= 16)      exp2neg = '0;
-      else if (ip == 0)  exp2neg = l;
-      else               exp2neg = (l + (17'd1 << (ip[3:0] - 1))) >> ip[3:0];
-    end
-  endfunction
-
-  logic [16:0] fifo [0:3];
-  wire [16:0] probability = fifo[rp];
-  logic [PW-1:0] denom;
-  logic signed [AW-1:0] accum [0:31];
-  wire [40:0] inverse;
-  ss_divu #(.NW(41), .DW(PW)) u_inverse (
-    .clk, .rst, .start(div_start), .n(41'h100_0000_0000), .d(denom),
-    .busy(), .done(div_done), .q(inverse));
-
-  wire signed [63:0] product = $signed(accum[lane]) * $signed({1'b0, inverse[26:0]});
-  always_ff @(posedge clk) begin
-    if (push) fifo[wp] <= exp2neg(zmax, score);
-    if (clear) begin
-      denom <= '0;
-      for (int d = 0; d < 32; d++) accum[d] <= '0;
-    end else if (take) begin
-      denom <= denom + PW'(probability);
-      for (int d = 0; d < 32; d++)
-        accum[d] <= accum[d] + $signed({1'b0,probability}) * $signed(values[d*16 +: 16]);
-    end
-    if (emit) result <= sat16(rsr64(product, 7'(INV_SHIFT)));
   end
 endmodule

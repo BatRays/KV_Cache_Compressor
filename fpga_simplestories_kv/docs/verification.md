@@ -1,68 +1,10 @@
 # Verification
 
-## Grouped U55C kernel
+**Simulator:** Icarus Verilog 12 (`iverilog -g2012`), the only HDL simulator available while
+this was developed. Verilator, Vivado XSim and Questa were not available, and installing
+Verilator was not permitted in this environment.
 
-From `fpga_simplestories_kv`, run `python3 python/check_grouped_kernel.py`
-on Linux with Python 3.8+, Verilator 5, Make and a C++ compiler. This optional
-simulation uses the nine jobs in `test_vectors/gauresh_u55c_plan.json`.
-They share one nine-token prompt. The supplied policies select eight distinct
-hardware modes. The testbench loads weights, runs a second call with weights
-resident, and checks AXI transactions. The script checks the output header,
-32 generated IDs, cycle stamps and guard bytes on each call. Logs go to
-`build/grouped_sim`.
-
-| Algorithm | Original cycles at 2337091 | Initial pipeline cycles (simulation) |
-|---|---:|---:|
-| 1, 4, 5, 8, 9 | 2,548,377 | 2,555,673 |
-| 2, 3 | 3,479,769 | 3,487,065 |
-| 6, 7 | 16,643,641 | 16,650,937 |
-
-Both revisions matched all 288 expected IDs. Each job adds 7,296 simulated
-inference cycles, including 5,120 in matrix operations, 256 in the LM head
-and 1,920 in attention. These results cover the supplied prompt only.
-The simulation table predates the board fixes described below.
-
-### V5 board results
-
-On 2026-12-13 the grouped kernel passed routed timing on EWS at 100 MHz
-DATA_CLK (setup slack 0.000 ns and hold slack +0.009 ns). On hft01, the
-U55C matched all nine jobs twice and passed 144 separate regression calls
-across eight formats and nine prompt lengths.
-
-V3 produced incorrect outputs on hardware. In post-synthesis simulation,
-heads 0 and 2 failed in the attention block. V4 gave the two query heads
-separate value paths and wrote the four output banks in a fixed lane order.
-All 256 tested lanes matched. V5 corrected signed rounding in the scalar
-power-of-two modes. It rounds the magnitude to nearest with ties to even
-and restores the sign. The post-synthesis cache test then passed all eight
-modes, including negative keys and values.
-
-The [benchmark](u55c_deployment.md#v5-benchmark-on-hft01) measured seven
-prompts of 9, 32, 33, 64, 65, 128 and 129 tokens. After one warm-up per
-prompt and mode, five calls per pair gave 280 timed calls. All 336 outputs
-matched the corresponding format reference. A8 and A9 selected modes
-offline and reuse those measurements. Policy selection time is excluded.
-
-| Algorithm | Mean live KV reduction vs. INT16 | Core time / INT16 |
-|---|---:|---:|
-| 1 | 0% | 1.00x |
-| 2, 3 | 62.95% | 1.27x to 1.34x |
-| 4 | 62.95% | 1.00x |
-| 5, 8 | 53.46% | 1.00x |
-| 6 | 22.04% | 5.11x to 14.92x |
-| 7 | 53.51% | 5.11x to 14.92x |
-| 9 | 57.25% | 1.00x |
-
-Each prompt has equal weight in the mean. Core time ratios compare median
-cycles for the same prompt. On the 129-token case, A4 used 56,640 live
-bytes versus 179,520 for INT16. Each took 13,312,769 core cycles. The
-declared physical cache capacity remained 1,047,488 bytes for every mode.
-A4 produced a different continuation from INT16 on six of seven prompts.
-These synthetic boundary tests cannot establish language quality.
-
-## Icarus Verilog tests
-
-**Command:** `python scripts/run_tests.py` runs the Icarus regression. It writes
+**Command:** `python scripts/run_tests.py` runs everything below. It writes
 `results/test_summary.json` and logs to `logs/tests/`. Every test is exact: no tolerances.
 
 ## Unit tests (`tb/unit`, vectors from `python/generate_test_vectors.py`)
@@ -70,7 +12,7 @@ These synthetic boundary tests cannot establish language quality.
 | Test | Device under test | What is checked |
 |---|---|---|
 | `divu` | `ss_divu` | Quotients for random and edge-case operands |
-| `dot32_loop`, `dot32_tree` | `ss_dot32`, `ss_dot32_pipe` | Combinational and pipelined results against a signed reference loop, including extreme values, tags, valid gaps and a midstream reset |
+| `dot32_loop`, `dot32_tree` | `ss_dot32` | Both implementations (simulation loop, synthesis tree) against Python |
 | `mvu` | `ss_mvu` | Random int8 matrices with 1, 4 and 11 chunks, per-row (M, S), and a worst-case magnitude case (±127 weights, x = -32768), against `linear_fx` |
 | `rmsnorm` | `ss_rmsnorm` | Activations from 0 to full scale (including ±32768 extremes and an all-zero vector), random gains, output formats Q.11, Q.10 and Q.8 |
 | `rope` | `ss_rope` | Positions 0, 1, 7, 100 and 511, 6 heads each, with extreme values at 511 |
@@ -117,7 +59,12 @@ random ready/valid stalls and configurable read latency, and check the 4 KB rule
 * **`ss_kvbench_kernel`:** all 7 modes back to back. The attention outputs must be bit-exact
   against `kvbench_reference.py`, and the write traffic must equal the analytic value.
 
-## Other kernels
+## Not verified here
 
-The board results above apply only to `ss_llm_grouped`. The original BRAM,
-HBM and synthetic kernels still require separate board verification.
+* The Vivado/Vitis flow (`u55c/kernel/package_kernel.tcl`, `u55c/scripts/*`), XRT host
+  compilation and any hardware run. No AMD tools, no C++ compiler and no U55C were available.
+  These are written to the documented flows but are untested; see
+  [u55c_deployment.md](u55c_deployment.md).
+* Synthesis-only behavior (inferred RAM styles, the `SYNTHESIS` dot-product tree inside the full
+  design, timing). The tree is checked standalone (`dot32_tree`) but is not simulated inside the
+  full model.

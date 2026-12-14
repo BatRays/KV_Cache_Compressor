@@ -81,16 +81,19 @@ module ss_core #(
   // chunks of 32 elements (one chunk = one MVU input word = one attention head).
   logic signed [15:0] X [0:127];        // element-addressed
   logic [511:0]       Hc [0:3];
-  wire  [511:0]       QKVc [0:7];       // chunks 0-3 q heads, 4-5 k heads, 6-7 v heads
+  logic [511:0]       QKVc [0:7];       // chunks 0-3 q heads, 4-5 k heads, 6-7 v heads
   logic [511:0]       ATTc [0:3];
   logic signed [15:0] GU [0:681];       // element-addressed
   logic [511:0]       Ac [0:10];
+  function automatic logic signed [15:0] el(input logic [511:0] c, input logic [4:0] i);
+    el = c[{i, 4'd0} +: 16];
+  endfunction
 
   // ------------------------------------------------------------ states --
   localparam logic [4:0]
     S_IDLE = 0, S_TOK = 1, S_TOKW = 2, S_EMB = 3, S_EMBW = 4, S_N1 = 5, S_QKV = 6, S_ROPE = 7,
     S_APP = 8, S_ATT = 9, S_O = 10, S_N2 = 11, S_GU = 12, S_SWI = 13, S_D = 14, S_NF = 15,
-    S_LOG = 16, S_EMIT = 17, S_DONE = 18, S_EMB_DRAIN = 19;
+    S_LOG = 16, S_EMIT = 17, S_DONE = 18;
   logic [4:0] st;
   logic       go;            // 1-cycle start pulse for the unit owned by the current state
   logic [1:0] layer;
@@ -110,7 +113,6 @@ module ss_core #(
   logic [12:0] mvu_rows;
   logic [3:0]  mvu_chunks;
   logic [1:0]  src_sel, dst_sel;
-  logic [1:0]  dst_r, src_r;
   logic [3:0]  xci;
   logic [511:0] xchunk;
   logic        mvu_wre, mvu_rsre;
@@ -150,39 +152,10 @@ module ss_core #(
   logic rope_start, rope_busy, rope_done, rope_wv;
   logic [7:0] rope_ra, rope_rb, rope_wa, rope_wb;
   logic signed [15:0] rope_va, rope_vb;
-  // U55C: decode each write by head and 16-bit lane. Local enables
-  // replace three variable part-select writes to 512-bit words.
-  // RoPE always pairs lane i with i+16 and never touches the V heads.
-  // The MVU finishes before RoPE starts. The two data buses are shared,
-  // but each bank has a local write enable. Keep QKVc as a read-only view
-  // for the existing wide attention/cache ports and simulation traces.
-  wire mvu_qkv = y_valid && (dst_r == DST_QKV);
-  wire [15:0] qk_low_data  = rope_wv ? rope_va : y16;
-  wire [15:0] qk_high_data = rope_wv ? rope_vb : y16;
-  wire signed [15:0] rope_low [0:7], rope_high [0:7];
-  for (genvar h = 0; h < 8; h++) begin : g_qkv_head
-    logic [15:0] low_bank [0:15], high_bank [0:15];
-    wire mvu_head = mvu_qkv && (y_row[7:5] == h);
-    wire rope_head = (h < 6) && rope_wv && (rope_wa[7:5] == h);
-    for (genvar i = 0; i < 16; i++) begin : g_pair
-      wire mvu_lane = mvu_head && (y_row[3:0] == i);
-      wire write_low  = (mvu_lane && !y_row[4]) || (rope_head && rope_wa[3:0] == i);
-      wire write_high = (mvu_lane &&  y_row[4]) || (rope_head && rope_wb[3:0] == i);
-      always_ff @(posedge clk) begin
-        if (!rst && write_low)  low_bank[i]  <= (h < 6) ? qk_low_data  : y16;
-        if (!rst && write_high) high_bank[i] <= (h < 6) ? qk_high_data : y16;
-      end
-      assign QKVc[h][i*16 +: 16]       = low_bank[i];
-      assign QKVc[h][(16+i)*16 +: 16]  = high_bank[i];
-    end
-    assign rope_low[h]  = (h < 6) ? low_bank[rope_ra[3:0]]  : 16'b0;
-    assign rope_high[h] = (h < 6) ? high_bank[rope_rb[3:0]] : 16'b0;
-  end
-
   ss_rope #(.ROPE_INIT({LUT_DIR, "rope_lut.hex"}), .MAXPOS(512)) u_rope (
     .clk(clk), .rst(rst), .start(rope_start), .pos(pos[8:0]), .busy(rope_busy), .done(rope_done),
-    .ra_idx(rope_ra), .ra_val(rope_low[rope_ra[7:5]]),
-    .rb_idx(rope_rb), .rb_val(rope_high[rope_rb[7:5]]),
+    .ra_idx(rope_ra), .ra_val(el(QKVc[rope_ra[7:5]], rope_ra[4:0])),
+    .rb_idx(rope_rb), .rb_val(el(QKVc[rope_rb[7:5]], rope_rb[4:0])),
     .w_valid(rope_wv), .wa_idx(rope_wa), .wa_val(rope_va), .wb_idx(rope_wb), .wb_val(rope_vb));
 
   // ------------------------------------------------------------ SwiGLU --
@@ -212,18 +185,6 @@ module ss_core #(
   assign rd_stream = {layer, sub[0], att_kind};
   assign rd_count  = ($clog2(CTX)+1)'(pos + 1'b1);
 
-  // U55C v4 candidate. Each full head arrives in lane order 0..31.
-  // Use four fixed destinations. After 32 writes the first sample is
-  // in bits 15:0. The output projection starts only after both pairs.
-  // BEGIN attention banks
-  for (genvar h = 0; h < 4; h++) begin : g_attention_bank
-    always_ff @(posedge clk) begin
-      if (!rst && att_ov && {sub[0], att_oi[5]} == h[1:0])
-        ATTc[h] <= {att_oval, ATTc[h][511:16]};
-    end
-  end
-  // END attention banks
-
   // ------------------------------------------------------------ KV append --
   // sub: 0 = K head 0, 1 = K head 1, 2 = V head 0, 3 = V head 1
   assign ap_vec = QKVc[{1'b1, sub[1], sub[0]}];  // 4 + h (K) or 6 + h (V)
@@ -235,29 +196,6 @@ module ss_core #(
   logic [7:0] ek;              // element counter (issue side)
   logic       e_v; logic [6:0] e_k;
   logic [31:0] e_rs;
-  // U55C v3: separate the BRAM output, byte selection, signed multiply,
-  // rounding, shift and saturation. The row scale stays fixed until the
-  // pipeline is empty. Tags keep the X address aligned with each result.
-  logic [5:0] emb_valid;
-  logic [6:0] emb_tag [0:5];
-  logic [255:0] emb_word;
-  logic signed [7:0] emb_byte;
-  logic signed [32:0] emb_product;
-  logic signed [63:0] emb_bias, emb_biased, emb_scaled;
-  logic signed [15:0] emb_value;
-  always_ff @(posedge clk) begin
-    emb_valid <= rst ? '0 : {emb_valid[4:0], e_v};
-    emb_tag[0] <= e_k;
-    for (int j=1; j<6; j++) emb_tag[j] <= emb_tag[j-1];
-    if (e_v) emb_word <= w_data;
-    emb_byte <= $signed(emb_word[{emb_tag[0][4:0],3'd0} +: 8]);
-    emb_product <= emb_byte * $signed({1'b0,e_rs[23:0]});
-    // Same signed rsr64 rule, including its zero-shift case.
-    emb_bias <= e_rs[30:24] == 0 ? 64'sd0 : 64'sd1 <<< (e_rs[30:24] - 7'd1);
-    emb_biased <= 64'(emb_product) + emb_bias;
-    emb_scaled <= emb_biased >>> e_rs[30:24];
-    emb_value <= sat16(emb_scaled);
-  end
   logic        emb_wre;
   logic [15:0] emb_waddr;
   assign emb_wre   = (st == S_EMB);
@@ -304,6 +242,8 @@ module ss_core #(
   end
 
   // keep MVU source/destination selection stable while it streams (outputs lag the command)
+  logic [1:0] dst_r;
+  logic [1:0] src_r;
   always_ff @(posedge clk) if (mvu_start) begin dst_r <= dst_sel; src_r <= src_sel; end
 
   always_ff @(posedge clk) begin
@@ -320,16 +260,22 @@ module ss_core #(
     end else begin
       // ---------------- buffer write ports (independent of state) ----------------
       if (nrm_yv) Hc[nrm_yi[6:5]][{nrm_yi[4:0], 4'd0} +: 16] <= nrm_y;
+      if (rope_wv) begin
+        QKVc[rope_wa[7:5]][{rope_wa[4:0], 4'd0} +: 16] <= rope_va;
+        QKVc[rope_wb[7:5]][{rope_wb[4:0], 4'd0} +: 16] <= rope_vb;
+      end
       if (swi_wv) Ac[swi_wi[8:5]][{swi_wi[4:0], 4'd0} +: 16] <= swi_wval;
+      if (att_ov) ATTc[{sub[0], att_oi[5]}][{att_oi[4:0], 4'd0} +: 16] <= att_oval;
       if (y_valid) begin
         case (dst_r)
-          DST_QKV:  ;  // g_qkv_head owns the banked writes above
+          DST_QKV:  QKVc[y_row[7:5]][{y_row[4:0], 4'd0} +: 16] <= y16;
           DST_GU:   GU[y_row[9:0]] <= y16;
           DST_XADD: X[y_row[6:0]] <= sat16(64'($signed(X[y_row[6:0]])) + 64'(y16));
           DST_ARGMAX: if (y_row == 0 || y32 > best_val) begin best_val <= y32; best_idx <= y_row; end
         endcase
       end
-      if (emb_valid[5]) X[emb_tag[5]] <= emb_value;
+      if (e_v) X[e_k] <= sat16(rsr64(64'($signed(w_data[{e_k[4:0], 3'd0} +: 8])) * $signed({1'b0, e_rs[23:0]}),
+                                     e_rs[30:24]));
 
       // ---------------- performance counters ----------------
       if (st != S_IDLE) begin
@@ -342,7 +288,7 @@ module ss_core #(
       if (st == S_APP)  c_append <= c_append + 1;
       if (st == S_ATT)  c_attn <= c_attn + 1;
       if (st == S_SWI)  c_swiglu <= c_swiglu + 1;
-      if (st == S_EMB || st == S_EMBW || st == S_EMB_DRAIN || st == S_TOK || st == S_TOKW) c_emb <= c_emb + 1;
+      if (st == S_EMB || st == S_EMBW || st == S_TOK || st == S_TOKW) c_emb <= c_emb + 1;
 
       // ---------------- sequencer ----------------
       case (st)
@@ -367,11 +313,7 @@ module ss_core #(
           if (ek == 0) e_rs <= rs_data;
           e_v <= 1'b1; e_k <= ek[6:0];
           ek <= ek + 1'b1;
-          if (ek == 127) st <= S_EMB_DRAIN;
-        end
-        // Start RMSNorm only once the last embedding value reaches X.
-        S_EMB_DRAIN: if (emb_valid[5] && emb_tag[5] == 127) begin
-          st <= S_N1; go <= 1'b1; layer <= '0; dbg_evt <= 1'b1; dbg_code <= 8'h01;
+          if (ek == 127) begin st <= S_N1; go <= 1'b1; layer <= '0; dbg_evt <= 1'b1; dbg_code <= 8'h01; end
         end
         S_N1:   if (nrm_done) begin st <= S_QKV; go <= 1'b1; dbg_evt <= 1'b1; dbg_code <= {layer, 6'h02}; end
         S_QKV:  if (mvu_done) begin st <= S_ROPE; go <= 1'b1; dbg_evt <= 1'b1; dbg_code <= {layer, 6'h03}; end

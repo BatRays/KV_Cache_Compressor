@@ -1,0 +1,234 @@
+{
+  "W": 5,
+  "per_context": {
+    "short_prose": {
+      "config": {
+        "name": "k4v4_asym_pow2",
+        "k_bits": 4,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 2.8505777429544965,
+      "conf_loss": 2.9363143110978873,
+      "mem_saved": 72.3076923076923,
+      "compute_rel": 1.0,
+      "net_W5": 58.054803592919825
+    },
+    "long_docs": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 1.007720933442502,
+      "conf_loss": 1.033468499609147,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "net_W5": 54.96139533278749
+    },
+    "code": {
+      "config": {
+        "name": "k4v4_asym_pow2",
+        "k_bits": 4,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 2.3505161863366375,
+      "conf_loss": 2.2209082246133605,
+      "mem_saved": 72.3076923076923,
+      "compute_rel": 1.0,
+      "net_W5": 60.55511137600912
+    },
+    "numeric": {
+      "config": {
+        "name": "k4v4_asym_pow2",
+        "k_bits": 4,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 2.2369868702588835,
+      "conf_loss": 1.655347641910776,
+      "mem_saved": 72.3076923076923,
+      "compute_rel": 1.0,
+      "net_W5": 61.12275795639789
+    },
+    "retrieval": {
+      "config": {
+        "name": "k8v4_asym_pow2",
+        "k_bits": 8,
+        "v_bits": 4,
+        "k_dims": 64,
+        "v_dims": 64,
+        "symmetric": false,
+        "pow2_scale": true,
+        "key_grouping": "per-channel",
+        "Gk": 32,
+        "Gv": 32
+      },
+      "sel_loss": 0.0,
+      "conf_loss": 2.2222222222222143,
+      "mem_saved": 60.0,
+      "compute_rel": 1.0,
+      "net_W5": 60.0
+    }
+  },
+  "selection_winners": {
+    "short_prose": "k4v4_asym_pow2",
+    "long_docs": "k8v4_asym_pow2",
+    "code": "k4v4_asym_pow2",
+    "numeric": "k4v4_asym_pow2",
+    "retrieval": "k8v4_asym_pow2"
+  },
+  "replacements": [],
+  "detector": {
+    "thresholds": {
+      "t_num": 0.0543944129425944,
+      "t_rep": 0.48297213622291024,
+      "t_code": 0.04123066862989701,
+      "t_long": 2048
+    },
+    "policy": {
+      "numeric": "k8v4_asym_pow2",
+      "retrieval": "k8v4_asym_pow2",
+      "code": "k4v4_asym_pow2",
+      "long_docs": "k8v4_asym_pow2",
+      "short_prose": "k4v4_asym_pow2"
+    },
+    "rules": [
+      "digit_frac > t_num -> numeric/retrieval (more conservative)",
+      "repeated_sentence_frac > t_rep -> retrieval",
+      "code_frac > t_code -> code",
+      "tokens >= t_long -> long_docs",
+      "else -> short_prose"
+    ]
+  },
+  "confirmation": {
+    "dynamic": {
+      "loss": {
+        "short_prose": 2.9363143110978873,
+        "long_docs": 1.033468499609147,
+        "code": 2.2209082246133605,
+        "numeric": 0.5591612741828289,
+        "retrieval": 2.2222222222222143
+      },
+      "mem_saved_per_context": {
+        "short_prose": 72.3076923076923,
+        "long_docs": 60.0,
+        "code": 72.3076923076923,
+        "numeric": 60.0,
+        "retrieval": 60.0
+      },
+      "mem_saved_avg": 64.92307692307693,
+      "worst_loss": 2.9363143110978873,
+      "detector_acc": {
+        "short_prose": 1.0,
+        "long_docs": 1.0,
+        "code": 1.0,
+        "numeric": 1.0,
+        "retrieval": 1.0
+      },
+      "detector_acc_balanced": 1.0,
+      "routes": {
+        "short_prose": {
+          "k4v4_asym_pow2": 8
+        },
+        "long_docs": {
+          "k8v4_asym_pow2": 6
+        },
+        "code": {
+          "k4v4_asym_pow2": 8
+        },
+        "numeric": {
+          "k8v4_asym_pow2": 8
+        },
+        "retrieval": {
+          "k8v4_asym_pow2": 180
+        }
+      }
+    },
+    "universal": {
+      "config": "k8v4_asym_pow2",
+      "loss": {
+        "short_prose": 0.9442119996059484,
+        "long_docs": 1.033468499609147,
+        "code": 0.7237229933602096,
+        "numeric": 0.5591612741828289,
+        "retrieval": 2.2222222222222143
+      },
+      "mem_saved_avg": 60.0,
+      "worst_loss": 2.2222222222222143
+    },
+    "mem_gain_pts": 4.923076923076934
+  },
+  "selection": {
+    "dynamic": {
+      "loss": {
+        "short_prose": 2.8505777429544965,
+        "long_docs": 1.007720933442502,
+        "code": 2.3505161863366375,
+        "numeric": -0.09122695266005065,
+        "retrieval": 0.0
+      },
+      "mem_saved_per_context": {
+        "short_prose": 72.3076923076923,
+        "long_docs": 60.0,
+        "code": 72.3076923076923,
+        "numeric": 60.0,
+        "retrieval": 60.0
+      },
+      "mem_saved_avg": 64.92307692307693,
+      "worst_loss": 2.8505777429544965,
+      "detector_acc": {
+        "short_prose": 1.0,
+        "long_docs": 1.0,
+        "code": 1.0,
+        "numeric": 1.0,
+        "retrieval": 1.0
+      },
+      "detector_acc_balanced": 1.0,
+      "routes": {
+        "short_prose": {
+          "k4v4_asym_pow2": 8
+        },
+        "long_docs": {
+          "k8v4_asym_pow2": 6
+        },
+        "code": {
+          "k4v4_asym_pow2": 8
+        },
+        "numeric": {
+          "k8v4_asym_pow2": 8
+        },
+        "retrieval": {
+          "k8v4_asym_pow2": 180
+        }
+      }
+    }
+  },
+  "meets_spec_10pt_rule": false
+}
