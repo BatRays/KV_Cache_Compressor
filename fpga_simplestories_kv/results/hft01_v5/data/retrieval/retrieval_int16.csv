@@ -1,0 +1,7 @@
+task,length,mode,success,cases,accuracy_pct,meets_60pct
+passkey,128,0,0,30,0.0,False
+passkey,256,0,0,30,0.0,False
+passkey,448,0,0,30,0.0,False
+key_value,128,0,0,30,0.0,False
+key_value,256,0,0,30,0.0,False
+key_value,448,0,0,30,0.0,False

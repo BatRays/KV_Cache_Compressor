@@ -1,0 +1,3 @@
+region,design_state,LUT,REG,BRAM,DSP,URAM
+dynamic_used,routed,46010,54524,541,214,2
+static_used,routed,153899,190640,737,218,2
