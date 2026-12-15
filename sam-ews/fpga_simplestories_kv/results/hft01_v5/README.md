@@ -8,7 +8,9 @@ How much KV-cache storage can we save without slowing down generation, and how m
 
 **A3 was the better choice when storage and prediction quality mattered more than latency.** It saved **64.60%** on average and had the smallest perplexity increase among compressed formats, **1.17%**. Its core time was 23–34% longer than INT16.
 
-[1. Correctness](#experiment-1-hardware-correctness) · [2. Memory](#experiment-2-live-kv-memory) · [3. Speed](#experiment-3-inference-speed) · [4. Quality](#experiment-4-prediction-quality) · [5. Reconstruction](#experiment-5-kv-reconstruction) · [6. Retrieval](#experiment-6-retrieval-baseline)
+**The CPU won the speed comparison.** On the longest prompt, native C++ generated 32 tokens with A5 in **39.92 ms** on one CPU thread. The U55C took **976.83 ms** for the same output. Our strongest result is the reduction in live cache storage at unchanged FPGA cycle count.
+
+[1. Correctness](#experiment-1-hardware-correctness) · [2. Memory](#experiment-2-live-kv-memory) · [3. Speed](#experiment-3-inference-speed) · [4. Quality](#experiment-4-prediction-quality) · [5. Reconstruction](#experiment-5-kv-reconstruction) · [6. Retrieval](#experiment-6-retrieval-baseline) · [7. Names](#experiment-7-name-recall) · [8. Platform latency](#experiment-8-platform-latency)
 
 ## Results at a glance
 
@@ -50,9 +52,9 @@ The V5 build met timing at 100 MHz on EWS. The U55C on `hft01` ran the resulting
 
 **All 480 retained calls matched their references.** The local replay also matched all 15,360 generated IDs. A separate streaming check agreed with the batched model on every logit at 97 seeded positions per mode. The two implementations share weights and codec routines.
 
-Each prompt and mode had one warm-up and five measured calls. We report the median of those five. A timeout interrupted the first 353-token batch after five rows. We excluded those rows, retained the completed 225-token batch once and used complete batches for 353 and 481. The cause remains unresolved. These timing results describe completed calls.
+Each prompt and mode had one warm-up and five measured calls. We report the median of those five. Earlier attempts stalled during the 65- and 353-token batches. We excluded the incomplete batches, counted the completed 225-token batch once and used the successful retries. The cause remains unresolved. These timings describe completed calls and exclude retry delays.
 
-The [nine-algorithm checks and 144-call regression](https://github.com/BatRays/KV_Cache_Compressor/blob/57784df355aa315640956c2eb337609b815d1916/fpga_simplestories_kv/docs/verification.md#v5-board-results) were separate checks. Matching the reference establishes implementation agreement. Experiment 4 tests whether the reference predicts the actual text well.
+The [nine-algorithm checks and 144-call regression](../../docs/verification.md#v5-board-results) were separate checks. Matching the reference establishes implementation agreement. Experiment 4 tests whether the reference predicts the actual text well.
 
 [Per-mode validation](data/hardware/board_validation.csv) · [Reference replay](scripts/analysis/validate.py)
 
@@ -70,7 +72,7 @@ The drops in the right panel occur because the accelerator keeps each unfinished
 
 All three longer prompts ended on full groups. Adding them raised the A5 mean from 53.46% over seven lengths to 54.54% over ten. A workload with different group boundaries can give a different average.
 
-**The physical allocation stayed fixed.** All modes shared one image with 1,047,488 reserved KV bytes. A smaller FPGA resource footprint, reduced HBM traffic and lower power would each require separate evidence.
+**The physical allocation stayed fixed.** All modes shared one image with 1,047,488 reserved KV bytes. The routed dynamic region used 46,010 LUTs, 54,524 registers, 541 BRAMs, 214 DSPs and two URAMs across the shared design. Live-byte savings alone tell us neither how much FPGA area a dedicated A5 design would use nor how much data it would transfer to HBM.
 
 [Storage breakdown](data/hardware/storage_by_component.csv) · [Shared design resources](data/hardware/resources.csv) · [Layout calculation](scripts/analysis/compare.py)
 
@@ -101,6 +103,10 @@ For A5, **280.73 tokens/s** describes decode alone. The host observed **32.76 ou
 **How much prediction quality is lost?**
 
 We scored the first 100 stories from the [SimpleStories test split](https://huggingface.co/datasets/SimpleStories/SimpleStories/tree/e63b8adc3b1a1bdc7cac5b500d150b71346b0628), capped at 256 tokens each. Each policy chose once from the first 32 tokens. At each subsequent step the model received the true preceding text. This gave every algorithm the same **17,774 next-token targets**.
+
+**Top-1 accuracy** counts how often the model’s first choice is the actual next token. Several words may fit a story, but the score gives credit only for the one the author wrote. Both FP32 and A1 scored 45.98% here. That baseline score is already present before KV compression.
+
+**Perplexity** uses the probability assigned to the actual next token, even when another token ranks first. It equals the reciprocal of the geometric mean of those probabilities. For example, a model assigning 10% to each true next token would score 10. Lower is better.
 
 ![Changes in perplexity and top-1 accuracy relative to INT16 with paired 95 percent intervals](plots/04_prediction_quality.png)
 
@@ -141,6 +147,71 @@ We first tested the local INT16 baseline on two tasks that required returning a 
 
 [Retrieval summary](data/retrieval/retrieval_int16.csv) · [Individual trials](data/retrieval/retrieval_int16_trials.csv) · [Test generation](scripts/analysis/retrieval.py)
 
+## Experiment 7. Name recall
+
+**Can the model repeat a name when we change only that name in a story?**
+
+We created six story templates at each of 32, 64, 128, 256 and 448 tokens. For every template we substituted five names, each encoded as a single token. That gave 30 groups of five prompts. The local software models predicted the next token freely, then we checked which of the five candidate names had the highest score. The FPGA did not run this experiment.
+
+One 32-token example ended like this.
+
+> once upon a time, there was a little child named lily. it had a green door. a leaf fell from a tree. the child's name was
+
+The INT16 model predicted **leo**. Changing only *lily* to *mia* changed the prediction to **mia**. Substituting *sam*, *ben* or *tim* brought the prediction back to **leo**.
+
+| Model or format | Exact next token | Best of five names | Templates with all five substitutions correct |
+|---|---:|---:|---:|
+| FP32 | 20/150 | 30/150 | 0/30 |
+| A1 · INT16 | 20/150 | 30/150 | 0/30 |
+| A3 · Exact K4/V4 | 20/150 | 30/150 | 0/30 |
+| A5 · K8/V4 | 19/150 | 30/150 | 0/30 |
+
+**Every exact hit across all tested formats was for Mia.** FP32, A1 and A5 chose Mia on all 150 trials when restricted to the five names. Always choosing one name earns 20% on this balanced test. The model’s preference for Mia makes these trials a poor basis for ranking compression methods by recall.
+
+[Prompt texts and IDs](data/names/prompts.json) · [Per-mode predictions](data/names/name_modes.jsonl) · [All formats and lengths](data/names/name_summary.csv) · [Name experiment](scripts/experiments/name_recall.py)
+
+## Experiment 8. Platform latency
+
+**How quickly does each implementation produce 32 tokens from the same input?**
+
+We used the same ten prompts with batch size one and greedy generation. Each result is the median of five timed calls after one warm-up. The model and input were ready before timing. We reused the board captures from Experiment 1. All numbers below are milliseconds per request, including prefill.
+
+### Fixed-point CPU and U55C
+
+A single thread on an AMD EPYC 9V74 ran a C++ implementation using the V5 quantized model and arithmetic. All **120 CPU calls** produced the same 32 IDs as their corresponding FPGA mode, including 20 warm-ups. Matching each mode matters because different formats can generate different valid sequences.
+
+| Prompt tokens | A1 CPU | A1 U55C | A5 CPU | A5 U55C | A5 U55C time / CPU time |
+|---:|---:|---:|---:|---:|---:|
+| 9 | 1.76 | 22.17 | 2.03 | 22.17 | 10.92× |
+| 65 | 3.89 | 62.83 | 5.33 | 62.83 | 11.79× |
+| 225 | 16.16 | 286.57 | 12.03 | 286.57 | 23.81× |
+| 481 | 38.56 | 976.83 | 39.92 | 976.83 | 24.47× |
+
+The native CPU was faster for both formats at all ten lengths. Its A5 implementation keeps reconstructed INT16 rows for later reads, so this comparison does not establish equal memory use. The CPU timer spans model execution through the last token choice. The FPGA host timer spans kernel launch through completion, excluding initial buffer transfers and result readback.
+
+### Floating-point laptop comparison
+
+PyTorch used the original floating-point checkpoint. Eager execution submits individual operations. CUDA graphs record a fixed sequence of GPU operations for replay. The GPU times include synchronization and exclude graph capture. These measurements show the effect of execution method on the same RTX 4090 Laptop GPU.
+
+| Prompt tokens | CPU FP32, one thread | GPU FP32 eager | GPU FP32 graph | GPU FP16 eager | GPU FP16 graph |
+|---:|---:|---:|---:|---:|---:|
+| 9 | 23.35 | 56.83 | 9.81 | 68.71 | 7.48 |
+| 65 | 24.56 | 67.26 | 7.89 | 77.22 | 6.43 |
+| 225 | 28.79 | 69.47 | 9.46 | 78.83 | 7.66 |
+| 481 | 36.40 | 70.30 | 6.04 | 80.24 | 8.01 |
+
+![A5 CPU and FPGA latency on a logarithmic scale, alongside laptop CPU and GPU timing across ten prompts](plots/08_platform_latency.png)
+
+At 481 tokens, FP32 graph replay took **6.04 ms** compared with **70.30 ms** in eager execution. All six floating-point configurations, including the Linux CPU control, produced identical token sequences on these ten prompts. They agreed with A1 on five complete sequences. The native C++ comparison above gives the closer test of FPGA arithmetic.
+
+[All ten lengths and timing ranges](data/platforms/latency.csv) · [Raw CPU and GPU calls](data/platforms/) · [Reproduction commands](scripts/README.md#5-optional-software-experiments)
+
+## What we would change next
+
+For this model, use **A5** when keeping INT16 throughput on the U55C matters, or **A3** when a smaller cache and higher prediction quality justify extra latency. A5 spent 84.4% of its longest request’s core time in attention. Improving that stage and measuring it again would address the largest observed cost. A dedicated image would also let us test whether the live-byte savings translate into a smaller physical allocation.
+
+These results cover one 1.25-million-parameter model at batch size one and up to 512 cached positions. They do not establish a speed advantage for V5 over the tested CPU or GPU implementations. A stronger retrieval baseline would be necessary to judge how compression affects recall.
+
 ## Reproduce the report
 
 From this folder, check the saved hardware outputs and recompute the main comparison with standard Python.
@@ -152,8 +223,8 @@ python scripts/reproduce.py
 | Location | Contents |
 |---|---|
 | [Original capture](IE421_HFT01_V5_Raw.zip) and [long-context capture](IE421_HFT01_V5_Long_Raw.zip) | Unmodified host output files, run manifests and clock records |
-| [data](data/README.md) | Comparison table and CSV files grouped by experiment |
-| [plots](plots/) | The four figures embedded above |
+| [data](data/README.md) | Per-call records, prompts, environment details and summary tables by experiment |
+| [plots](plots/) | The five figures embedded above |
 | [scripts](scripts/README.md) | Commands to verify the data, regenerate plots, rerun the local model and repeat the hardware sweep |
 
 The [V5 source snapshot](https://github.com/BatRays/KV_Cache_Compressor/tree/57784df355aa315640956c2eb337609b815d1916) uses the `ss_llm_grouped` kernel and the [SimpleStories-V2-1.25M checkpoint](https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M/tree/2f445183fbfc45753adb1f9444f81bbdddde9b84). Results here apply to this grouped implementation. The repository’s original seven-mode simulations and separate Qwen experiments use different comparisons.

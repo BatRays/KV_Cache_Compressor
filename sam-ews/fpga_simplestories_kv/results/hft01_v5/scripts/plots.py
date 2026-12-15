@@ -1,4 +1,4 @@
-"""Generate the four README figures from the CSV files. No network or FPGA."""
+"""Generate the README figures from the CSV files. No network or FPGA."""
 import argparse
 import csv
 from pathlib import Path
@@ -144,6 +144,45 @@ def draw(data, out):
     a.set_ylim(0, 56)
     a.legend(ncol=2, loc="upper left")
     save(fig, out, "05_reconstruction.png")
+
+
+    # Ten discrete prompt lengths, with adjacent boundary cases shown separately.
+    records = rows(data / "platforms" / "latency.csv")
+    samples = {(r["platform"], int(r["prompt"])): float(r["host_ms"]) for r in records}
+    lengths = sorted({n for _, n in samples})
+    x = list(range(len(lengths)))
+    fig, (left, right) = plt.subplots(1, 2, figsize=(13.1, 5.1))
+    fig.subplots_adjust(wspace=.25, bottom=.24)
+    for ax in (left, right):
+        ax.set_xticks(x, labels=lengths, fontsize=10)
+        ax.set_xlabel("Prompt length in tokens", labelpad=10)
+        ax.set_xlim(-.32, len(lengths)-.68)
+    frame(left, "A5 on the U55C and a single CPU thread")
+    frame(right, "Floating-point inference on the laptop")
+    left.set_yscale("log")
+    left.set_yticks([1, 3, 10, 30, 100, 300, 1000])
+    left.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    left.set_ylim(1, 1400)
+    left.minorticks_off()
+    left.set_ylabel("Median time for 32 outputs (ms, log scale)", labelpad=9)
+    right.set_ylabel("Median time for 32 outputs (ms)", labelpad=9)
+    right.set_ylim(0, 85)
+    right.set_yticks(range(0, 81, 20))
+
+    def series(ax, key, label, color, marker, style="-"):
+        ax.plot(x, [samples[key, n] for n in lengths], color=color, marker=marker,
+                lw=2.2, ls=style, markersize=5.3, label=label, markeredgewidth=0.6)
+
+    series(left, "u55c_A5", "U55C at 100 MHz", NAVY, "o")
+    series(left, "fixed_A5", "EPYC 9V74 · C++", GREEN, "s")
+    series(right, "laptop_cuda_fp32_eager", "GPU · FP32 eager", BLUE, "o")
+    series(right, "laptop_cpu_fp32_eager", "CPU · FP32 eager", GREEN, "s")
+    series(right, "laptop_cuda_fp32_graph", "GPU · FP32 graph", ORANGE, "^")
+    series(right, "laptop_cuda_fp16_graph", "GPU · FP16 graph", PURPLE, "D", "--")
+    for ax in (left, right):
+        ax.legend(loc="upper center", bbox_to_anchor=(.5, -.21), ncol=2,
+                  columnspacing=1.5, handlelength=2.1, fontsize=10.7)
+    save(fig, out, "08_platform_latency.png")
 
 
 if __name__ == "__main__":

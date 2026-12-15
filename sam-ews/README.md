@@ -11,12 +11,21 @@ It used the same core cycle count as INT16 on every tested prompt. In a
 separate local evaluation of 100 stories, top-1 accuracy changed from 45.98%
 to 45.53%. All modes share the FPGA memory allocation.
 
+The main benefit was storage. In the [latency comparison](fpga_simplestories_kv/results/hft01_v5/README.md#experiment-8-platform-latency),
+a single CPU thread running native C++ finished every A1 and A5 workload
+faster than V5 and produced the same 32 output tokens as the corresponding
+FPGA format. The [name test](fpga_simplestories_kv/results/hft01_v5/README.md#experiment-7-name-recall)
+also exposed a limitation of the model. Even the FP32 baseline got every name other
+than Mia wrong.
+
 ## Find the right files
 
 | Goal | Start here |
 |---|---|
 | Inspect the hardware measurements | [Raw captures and data guide](fpga_simplestories_kv/results/hft01_v5/data/README.md) · [80 prompt and mode pairs](fpga_simplestories_kv/results/hft01_v5/data/hardware/hardware_modes.csv) |
 | Compare prediction quality | [Local evaluation](fpga_simplestories_kv/results/hft01_v5/data/quality/quality_algorithms.csv) · [Figures](fpga_simplestories_kv/results/hft01_v5/plots/) |
+| Inspect controlled name recall | [Prompts and predictions](fpga_simplestories_kv/results/hft01_v5/data/names/) · [Summary](fpga_simplestories_kv/results/hft01_v5/data/names/name_summary.csv) |
+| Compare FPGA, CPU and GPU | [Latency table](fpga_simplestories_kv/results/hft01_v5/data/platforms/latency.csv) · [Software experiments](fpga_simplestories_kv/results/hft01_v5/scripts/experiments/) |
 | Run the verified image on hft01 | [Board instructions](fpga_simplestories_kv/docs/u55c_deployment.md#testing-the-grouped-kernel-on-the-u55c) · [V5 binary](fpga_simplestories_kv/u55c/prebuilt/ss_llm_grouped_v5_100mhz.xclbin) · [Host](fpga_simplestories_kv/u55c/host/) |
 | Rebuild on EWS | [Placement and routing](fpga_simplestories_kv/docs/u55c_deployment.md#ews-placement-check-for-the-revised-rtl) · [RTL](fpga_simplestories_kv/rtl/) |
 | Trace an algorithm into hardware | [Python algorithms](algorithms/README.md) · [Mode mapping](fpga_simplestories_kv/docs/u55c_deployment.md#gauresh-cache-on-the-u55c) · [Cache selector](fpga_simplestories_kv/rtl/kv_cache/ss_gauresh_cache.sv) |
@@ -32,8 +41,8 @@ python fpga_simplestories_kv/results/hft01_v5/scripts/reproduce.py
 
 Expect **480 reference matches** at 100 MHz. Each combination of ten prompts
 and eight formats has one warm-up and five measured runs. This leaves 400
-timed runs. The script also checks nine comparison rows and 180 retrieval
-records. The [reproduction guide](fpga_simplestories_kv/results/hft01_v5/scripts/README.md)
+timed runs. The script also checks the nine algorithm rows, 180 numeric
+retrieval trials, 1,350 name predictions and 480 separate CPU/GPU calls. The [reproduction guide](fpga_simplestories_kv/results/hft01_v5/scripts/README.md)
 covers regenerating tables and figures.
 
 ## What this folder contains

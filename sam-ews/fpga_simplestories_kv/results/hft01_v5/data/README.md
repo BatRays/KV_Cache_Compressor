@@ -45,3 +45,33 @@ Use `prefix=32` in the story statistics to reproduce the report. Mode −1 is FP
 - KV reconstruction error = `100 × sqrt(sum(sq_error) / sum(sq_ref))`. Each mode uses its own pre-encoding reference.
 
 The two prefix lengths cover overlapping targets. Report 17,774 targets for the 32-token prefix comparison or 20,874 for the one-token prefix comparison. Never pool them.
+
+## Controlled name recall
+
+The [prompt file](names/prompts.json) contains 150 texts, their token IDs, the name position, the target and the A9 selection. Each group has the same length, template and surrounding IDs. Only the name changes.
+
+| File | Rows | Contents |
+|---|---:|---|
+| [Predictions](names/name_modes.jsonl) | 1,350 | One next-token prediction for each prompt in FP32 and eight fixed-point modes |
+| [Name summary](names/name_summary.csv) | 60 | FP32 and nine algorithms, each at five lengths plus a pooled row |
+
+Use the zero-based `case` field to look up the prompt. `predicted` is the top token ID over the full vocabulary and `token` is its text. `choice` is the highest-scoring candidate among five names. `rank` and `probability` describe the target. A8 and A9 reuse the selected mode’s prediction. All name prompts selected M3 for A9. The `all` rows aggregate the five length-specific rows.
+
+## CPU, GPU and FPGA latency
+
+[Latency by platform](platforms/latency.csv) contains 100 rows. Each of ten configurations has one row for each of ten input lengths. The U55C rows come from the same hardware captures as Experiment 1. The other rows summarize the three sets of per-call records below.
+
+| Source | Saved calls | Timed calls | Configurations |
+|---|---:|---:|---|
+| [Native C++](platforms/fixed/fixed_runs.csv) · [Environment](platforms/fixed/environment.json) | 120 | 100 | AMD EPYC 9V74 with V5 arithmetic for A1 and A5 |
+| [Linux PyTorch](platforms/linux/platform_runs.csv) · [Environment](platforms/linux/environment.json) | 60 | 50 | Single-thread FP32 on the EPYC |
+| [Laptop PyTorch](platforms/laptop/platform_runs.csv) · [Environment](platforms/laptop/environment.json) | 300 | 250 | CPU FP32 plus GPU FP32 and FP16, each GPU precision in eager and graph execution |
+| [U55C subset](hardware/hardware_modes.csv) | 120 | 100 | M0 (A1) and M2 (A5), already counted in the 480 hardware calls |
+
+The software records preserve 32 output IDs per call. Repeat 0 is the warm-up. The summary uses repeats 1–5. Time columns are in milliseconds. Stage medians are computed separately and need not add to the host median. GPU stage times come from CUDA events and U55C stage times from cycle counters. Host time uses each implementation’s timing boundary described in [Experiment 8](../README.md#experiment-8-platform-latency).
+
+- `decode_tps` is 31,000 divided by median decode milliseconds. `host_output_tps` is 32,000 divided by median host milliseconds.
+- `same_sequence_as_a1` compares all 32 tokens with INT16. A5 can differ from A1 while matching its own expected sequence. The native CPU `match` field checks the corresponding mode. The PyTorch `match_a1` field compares against A1.
+- The software timings describe these machines and implementations. Rerunning the programs can produce different timings even with identical output IDs.
+
+The archive preserves the recorded values. For review in Git, the prompt array uses one line per prompt and text files use LF in the repository. The offline verifier checks the eight source files for these two experiments by SHA-256 after normalizing Windows line endings.

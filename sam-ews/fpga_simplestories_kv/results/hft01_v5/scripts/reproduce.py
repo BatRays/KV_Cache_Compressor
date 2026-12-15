@@ -20,8 +20,10 @@ ANALYSIS = SCRIPTS / "analysis"
 sys.path.insert(0, str(ANALYSIS))
 sys.dont_write_bytecode = True
 import ie421_v5 as board
+import followups
 
-TABLES = {f.stem: f.relative_to(SOURCE) for f in SOURCE.rglob("*.csv")}
+TABLES = {f.stem: f.relative_to(SOURCE) for f in SOURCE.rglob("*.csv")
+          if f.relative_to(SOURCE).parts[0] not in ("names", "platforms")}
 
 
 def read(path):
@@ -89,6 +91,9 @@ def verify(data):
     trials = table("retrieval_int16_trials")
     check(len(trials) == 180 and sum(int(x["match"]) for x in trials) == 0, "retrieval result")
     print("Verified all nine comparison rows and 180 retrieval records.")
+    for file, rows in followups.derive(SOURCE, modes).items():
+        compare_rows(rows, read(data / file), file)
+    print("Verified 1,350 name predictions and 480 CPU/GPU calls (400 timed).")
 
 
 def rebuild(args):
@@ -150,9 +155,10 @@ def rebuild(args):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes((flat / (key + ".csv")).read_bytes())
             compare_rows(read(target), read(SOURCE / path), key)
+    followups.write_tables(followups.derive(SOURCE, board.analyze(BASE)[0]), data)
     verify(data)
     call(SCRIPTS / "plots.py", "--data", data, "--out", root / "plots")
-    print(f"Matched {len(TABLES)} tables. Rebuilt tables and plots in {root}")
+    print(f"Matched {len(TABLES) + len(followups.OUTPUTS)} tables. Rebuilt tables and plots in {root}")
 
 
 if __name__ == "__main__":
