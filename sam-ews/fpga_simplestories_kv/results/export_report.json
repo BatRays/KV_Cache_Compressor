@@ -1,0 +1,83 @@
+{
+  "layout": {
+    "weights": {
+      "offset": 0,
+      "words": 38764,
+      "word_bytes": 32
+    },
+    "rowscale": {
+      "offset": 1240448,
+      "entries": 8795,
+      "entry_bytes": 4
+    },
+    "gamma": {
+      "offset": 1275648,
+      "entries": 1152,
+      "entry_bytes": 2
+    },
+    "total_bytes": 1277952
+  },
+  "params": {
+    "F_RES": 14,
+    "F_H": 11,
+    "F_HF": 10,
+    "F_Q": 10,
+    "F_K": 10,
+    "F_V": 13,
+    "F_GU": 12,
+    "F_A": 12,
+    "F_GAMMA": 12,
+    "F_ROPE": 14,
+    "F_Z": 8,
+    "EPS_INT": 268,
+    "SCORE_MS": 16714,
+    "SCORE_SS": 28,
+    "INV_SHIFT": 40,
+    "D_MODEL": 128,
+    "N_HEADS": 4,
+    "N_KV": 2,
+    "HEAD_DIM": 32,
+    "D_FF": 341,
+    "D_FF_PAD": 352,
+    "VOCAB": 4019,
+    "N_LAYERS": 4,
+    "MAX_CTX": 512,
+    "OFF_QKV": 0,
+    "OFF_O": 1024,
+    "OFF_GU": 1536,
+    "OFF_D": 4264,
+    "LAYER_WORDS": 5672,
+    "EMB_WORD_BASE": 22688,
+    "TOTAL_WORDS": 38764,
+    "ROFF_QKV": 0,
+    "ROFF_O": 256,
+    "ROFF_GU": 384,
+    "ROFF_D": 1066,
+    "LAYER_ROWS": 1194,
+    "EMB_ROW_BASE": 4776,
+    "TOTAL_ROWS": 8795,
+    "GAMMA_FINAL": 1024,
+    "TOTAL_GAMMA": 1152,
+    "IMG_OFF_RS": 1240448,
+    "IMG_OFF_GAMMA": 1275648,
+    "IMG_BYTES": 1277952
+  },
+  "weight_rel_err": {
+    "L0_q": 0.006066853050953188,
+    "L0_o": 0.006851508551969851,
+    "L0_gate": 0.00649967602541193,
+    "L0_down": 0.007264953194105092,
+    "L1_q": 0.006351728844024325,
+    "L1_o": 0.0065377657222627636,
+    "L1_gate": 0.006511186386130524,
+    "L1_down": 0.007169517735478828,
+    "L2_q": 0.006227719636921316,
+    "L2_o": 0.006671430935772014,
+    "L2_gate": 0.006446733435854212,
+    "L2_down": 0.007304311543328012,
+    "L3_q": 0.006146840254433713,
+    "L3_o": 0.0064976945680545175,
+    "L3_gate": 0.006394382175051198,
+    "L3_down": 0.007339407385829501
+  }
+}

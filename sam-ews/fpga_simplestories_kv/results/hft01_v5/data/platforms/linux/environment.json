@@ -1,0 +1,16 @@
+{
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "torch": "2.9.1+cpu",
+  "cpu_threads": 1,
+  "cuda": null,
+  "gpu": null,
+  "model": "SimpleStories-V2-1.25M",
+  "revision": "2f445183fbfc45753adb1f9444f81bbdddde9b84",
+  "seed": 421,
+  "golden_matches_out_of_8": {
+    "cpu_fp32": 8
+  },
+  "warnings": []
+}

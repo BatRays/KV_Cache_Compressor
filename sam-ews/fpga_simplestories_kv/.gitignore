@@ -1,0 +1,11 @@
+# local environment and generated artefacts (all reproducible)
+.venv/
+__pycache__/
+*.pyc
+build/
+logs/
+*.vvp
+# downloaded checkpoint (python/download_model.py re-downloads and checks SHA-256 against weights/model_manifest.json)
+weights/hf_model/
+# large logit caches written by evaluate_accuracy.py (regenerated on demand)
+results/*_logits_*.npz

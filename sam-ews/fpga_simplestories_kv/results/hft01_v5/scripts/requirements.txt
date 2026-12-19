@@ -1,0 +1,5 @@
+numpy==2.3.5
+matplotlib==3.10.8
+pyarrow==26.0.1
+safetensors==0.8.0
+tokenizers==0.22.2

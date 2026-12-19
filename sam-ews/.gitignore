@@ -1,0 +1,9 @@
+CLAUDE.md
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
+/fpga_simplestories_kv/u55c/host/ss_host
+/fpga_simplestories_kv/grouped-results*.jsonl
+/fpga_simplestories_kv/test_vectors/float_golden.npz

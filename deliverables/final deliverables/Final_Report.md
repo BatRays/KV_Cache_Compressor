@@ -57,7 +57,7 @@ Qwen uses **grouped-query attention**: 14 query heads share 2 KV heads. That alr
 
 ## 2. The nine algorithms
 
-All compression is simulated as *quantize then immediately dequantize*, so attention sees exactly what a real compressed cache would return. Memory and compute savings are computed analytically ([master spec](../KV%20Cache%20Compression%20Master%20Spec.pdf) §6–7).
+All compression is simulated as *quantize then immediately dequantize*, so attention sees exactly what a real compressed cache would return. Memory and compute savings are computed analytically ([master spec](../../KV%20Cache%20Compression%20Master%20Spec.pdf) §6–7).
 
 **Toy example of quantization.** Six key values, a 4-bit symmetric ruler from −7 to +7, one scale per group:
 
@@ -74,15 +74,15 @@ All compression is simulated as *quantize then immediately dequantize*, so atten
 
 | # | Algorithm | Idea | Configs | File |
 |---|---|---|---|---|
-| A1 | INT16 reference | No compression. Every loss is measured against it. | `fp`, `int16` | [alg1](../algorithms/alg1_int16_reference.py) |
-| A2 | Uniform symmetric | Ruler centred on zero, one scale per group | `k8v8_sym_exact`, `k4v4_sym_exact` | [alg2](../algorithms/alg2_uniform_symmetric.py) |
-| A3 | Uniform asymmetric | Ruler fitted to each group's min and max (scale + zero point) | `k8v8/k4v4_asym_exact`, `_tokK` | [alg3](../algorithms/alg3_uniform_asymmetric.py) |
-| A4 | Power-of-2 shift | Scale rounded **up** to 2ⁿ, so multiply/divide become shifts | `k8v8/k4v4 sym/asym pow2` | [alg4](../algorithms/alg4_pow2_shift.py) |
-| A5 | Mixed K/V precision | 8-bit keys + 4-bit values, and the reverse | `k8v4_*`, `k4v8_*` | [alg5](../algorithms/alg5_mixed_kv_precision.py) |
-| A6 | Head-dim reduction | Keep 48 or 32 of 64 dims with a learned PCA basis | `r48`, `r32`, `kr32`, `vr32` | [alg6](../algorithms/alg6_headdim_reduction.py) |
-| A7 | Head-dim + quantization | PCA, then quantize the coefficients | `r48_*`, `r32_*` | [alg7](../algorithms/alg7_headdim_plus_quant.py) |
-| A8 | Universal policy | One format for every prompt, picked by a cost/benefit score | K8 V4 asym pow2 | [alg8](../algorithms/alg8_final_context_aware.py) |
-| A9 | Dynamic policy | A tiny detector reads the prompt and picks a format per kind of text | K4 V4 or K8 V4 | [alg9](../algorithms/alg9_dynamic_context_aware.py) |
+| A1 | INT16 reference | No compression. Every loss is measured against it. | `fp`, `int16` | [alg1](../../algorithms/alg1_int16_reference.py) |
+| A2 | Uniform symmetric | Ruler centred on zero, one scale per group | `k8v8_sym_exact`, `k4v4_sym_exact` | [alg2](../../algorithms/alg2_uniform_symmetric.py) |
+| A3 | Uniform asymmetric | Ruler fitted to each group's min and max (scale + zero point) | `k8v8/k4v4_asym_exact`, `_tokK` | [alg3](../../algorithms/alg3_uniform_asymmetric.py) |
+| A4 | Power-of-2 shift | Scale rounded **up** to 2ⁿ, so multiply/divide become shifts | `k8v8/k4v4 sym/asym pow2` | [alg4](../../algorithms/alg4_pow2_shift.py) |
+| A5 | Mixed K/V precision | 8-bit keys + 4-bit values, and the reverse | `k8v4_*`, `k4v8_*` | [alg5](../../algorithms/alg5_mixed_kv_precision.py) |
+| A6 | Head-dim reduction | Keep 48 or 32 of 64 dims with a learned PCA basis | `r48`, `r32`, `kr32`, `vr32` | [alg6](../../algorithms/alg6_headdim_reduction.py) |
+| A7 | Head-dim + quantization | PCA, then quantize the coefficients | `r48_*`, `r32_*` | [alg7](../../algorithms/alg7_headdim_plus_quant.py) |
+| A8 | Universal policy | One format for every prompt, picked by a cost/benefit score | K8 V4 asym pow2 | [alg8](../../algorithms/alg8_final_context_aware.py) |
+| A9 | Dynamic policy | A tiny detector reads the prompt and picks a format per kind of text | K4 V4 or K8 V4 | [alg9](../../algorithms/alg9_dynamic_context_aware.py) |
 
 Each file is standalone (torch + transformers only). It contains its own quantizer, cache subclass and memory accounting, and every change to the cache path is tagged `# KV CHANGE:`. Test 8 checks that each file produces the same logits as the experiment code to within 1e-5.
 
@@ -150,7 +150,7 @@ Numbers never get 4-bit keys. On unseen data the detector was right on 100% of p
 
 **Grouping toy example.** In a 4-token × 6-channel key table, channel 3 holds values near 10 while the rest sit within ±0.4. One ruler per *token* gets a step of 1.47, so five of six channels round to 0. One ruler per *channel* gives channel 3 its own big ruler and the others steps of about 0.06.
 
-The full per-choice discussion is in [REPORT.md §2](../REPORT.md). Every deviation from the spec is listed in [DECISIONS.md](../DECISIONS.md).
+The full per-choice discussion is in [REPORT.md §2](../../REPORT.md). Every deviation from the spec is listed in [DECISIONS.md](../../DECISIONS.md).
 
 ---
 
@@ -204,12 +204,12 @@ Passkey retrieval was 100% for all four. Only K8 V4 stays inside the 3% band pas
 
 | Figure | Shows |
 |---|---|
-| ![](../results/tradeoff_short_prose.png) | Memory saved vs loss, short prose |
-| ![](../results/retrieval_vs_length.png) | Retrieval accuracy vs context length |
-| ![](../results/k_vs_v.png) | K8V4 vs K4V8 by context |
-| ![](../results/pca_energy.png) | PCA retained energy per layer |
+| ![](../../results/tradeoff_short_prose.png) | Memory saved vs loss, short prose |
+| ![](../../results/retrieval_vs_length.png) | Retrieval accuracy vs context length |
+| ![](../../results/k_vs_v.png) | K8V4 vs K4V8 by context |
+| ![](../../results/pca_energy.png) | PCA retained energy per layer |
 
-All five trade-off plots, the paired bar charts and full tables are in [results/](../results/) and [results/tables.md](../results/tables.md). The detailed write-up is [REPORT.md](../REPORT.md).
+All five trade-off plots, the paired bar charts and full tables are in [results/](../../results/) and [results/tables.md](../../results/tables.md). The detailed write-up is [REPORT.md](../../REPORT.md).
 
 ---
 
@@ -248,7 +248,7 @@ flowchart LR
 
 This is the same story as the simulation: 8 bits is free, keys are fragile (K8 V4 beats K4 V8 by 4×), and small groups rescue INT4 (GINT4 cuts INT4's loss by 70%).
 
-Code and docs: [fpga_simplestories_kv/](../fpga_simplestories_kv/README.md), [architecture](../fpga_simplestories_kv/docs/architecture.md), [results](../fpga_simplestories_kv/results/RESULTS.md).
+Code and docs: [fpga_simplestories_kv/](../../fpga_simplestories_kv/README.md), [architecture](../../fpga_simplestories_kv/docs/architecture.md), [results](../../fpga_simplestories_kv/results/RESULTS.md).
 
 ---
 
@@ -314,13 +314,13 @@ One code off gives a different key, and a different key changes the words genera
 - **PCA rebuilt serially:** one multiply-accumulate unit reconstructs each vector for attention, which is 5–22× slower.
 - **Reproducible:** raw board captures are saved, and one script re-checks all 480 calls without a board.
 
-Details: [sam-ews/README.md](../sam-ews/README.md), [verification history](../sam-ews/fpga_simplestories_kv/docs/verification.md), [deployment guide](../sam-ews/fpga_simplestories_kv/docs/u55c_deployment.md).
+Details: [sam-ews/README.md](../../sam-ews/README.md), [verification history](../../sam-ews/fpga_simplestories_kv/docs/verification.md), [deployment guide](../../sam-ews/fpga_simplestories_kv/docs/u55c_deployment.md).
 
 ---
 
 ## 7. Board results
 
-Full report: [hft01_v5/README.md](../sam-ews/fpga_simplestories_kv/results/hft01_v5/README.md). Ten prompt lengths (9–481 tokens), eight modes and 32 generated tokens per call gave 480 calls, all matching their fixed-point reference.
+Full report: [hft01_v5/README.md](../../sam-ews/fpga_simplestories_kv/results/hft01_v5/README.md). Ten prompt lengths (9–481 tokens), eight modes and 32 generated tokens per call gave 480 calls, all matching their fixed-point reference.
 
 | Algorithm | Mode | Mean KV saved | Core time / A1 | Perplexity | Δ PPL (95% CI) | Top-1 |
 |---|---|---:|---:|---:|---:|---:|
@@ -352,8 +352,8 @@ Quality was measured on 100 SimpleStories test stories (17,774 next-token target
 
 | | |
 |---|---|
-| ![](../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/02_live_cache.png) | ![](../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/04_prediction_quality.png) |
-| ![](../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/05_reconstruction.png) | ![](../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/08_platform_latency.png) |
+| ![](../../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/02_live_cache.png) | ![](../../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/04_prediction_quality.png) |
+| ![](../../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/05_reconstruction.png) | ![](../../sam-ews/fpga_simplestories_kv/results/hft01_v5/plots/08_platform_latency.png) |
 
 **Simulation and hardware agree on every ranking.** A 0.5B model in simulation and a 1.25M model in RTL, about 400× apart in size, gave the same answers:
 
@@ -433,7 +433,7 @@ python sam-ews/fpga_simplestories_kv/results/hft01_v5/scripts/reproduce.py
 - The `alg5` command is a one-algorithm demo.
 - `reproduce.py` re-checks all 480 board calls from saved captures, with no FPGA needed.
 
-For a new FPGA run, see the [V5 deployment guide](../sam-ews/fpga_simplestories_kv/docs/u55c_deployment.md). For the RTL simulations, see [fpga_simplestories_kv/README.md](../fpga_simplestories_kv/README.md).
+For a new FPGA run, see the [V5 deployment guide](../../sam-ews/fpga_simplestories_kv/docs/u55c_deployment.md). For the RTL simulations, see [fpga_simplestories_kv/README.md](../../fpga_simplestories_kv/README.md).
 
 ---
 
@@ -441,9 +441,9 @@ For a new FPGA run, see the [V5 deployment guide](../sam-ews/fpga_simplestories_
 
 | Path | Contents |
 |---|---|
-| [kvc/](../kvc/) · [run_all.py](../run_all.py) · [tests/](../tests/) | Simulation library, experiment driver, Phase 3 tests |
-| [algorithms/](../algorithms/README.md) | A1–A9 as standalone, hand-off-ready files |
-| [results/](../results/) · [REPORT.md](../REPORT.md) · [DECISIONS.md](../DECISIONS.md) | Qwen results, figures, full study report, decision log |
-| [fpga_simplestories_kv/](../fpga_simplestories_kv/README.md) | SimpleStories RTL, testbenches, Python reference, seven-mode results |
-| [sam-ews/](../sam-ews/README.md) | V5 grouped U55C integration, hardware benchmark, reproduction scripts |
-| [Master spec PDF](../KV%20Cache%20Compression%20Master%20Spec.pdf) | The experiment specification |
+| [kvc/](../../kvc/) · [run_all.py](../../run_all.py) · [tests/](../../tests/) | Simulation library, experiment driver, Phase 3 tests |
+| [algorithms/](../../algorithms/README.md) | A1–A9 as standalone, hand-off-ready files |
+| [results/](../../results/) · [REPORT.md](../../REPORT.md) · [DECISIONS.md](../../DECISIONS.md) | Qwen results, figures, full study report, decision log |
+| [fpga_simplestories_kv/](../../fpga_simplestories_kv/README.md) | SimpleStories RTL, testbenches, Python reference, seven-mode results |
+| [sam-ews/](../../sam-ews/README.md) | V5 grouped U55C integration, hardware benchmark, reproduction scripts |
+| [Master spec PDF](../../KV%20Cache%20Compression%20Master%20Spec.pdf) | The experiment specification |
