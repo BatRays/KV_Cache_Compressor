@@ -2,6 +2,22 @@
 
 **IE 421 · Final project · Fall 2026**
 
+## Project team
+
+*University of Illinois Urbana-Champaign*
+
+| Name | Degree and major | Email | Biography |
+|---|---|---|---|
+| Tian Sun (Sam) | Ph.D. in Industrial Engineering | [tiansun2@illinois.edu](mailto:tiansun2@illinois.edu) | [View bio](#tian-sun) |
+| Ray Yang | — | — | [View bio](#ray-yang) |
+| Gauresh Maheshwary | — | — | [View bio](#gauresh-maheshwary) |
+| Aditya Saxena | — | — | [View bio](#aditya-saxena) |
+
+<!-- Each teammate can replace the two dashes in their row and complete their profile in Section 12. Keep the section headings unchanged so the links work. -->
+
+---
+
+
 > **In one paragraph.** A language model stores a *key* and a *value* vector for every token it has read. That store is the KV cache, and it grows with every token and every user. We tested 27 ways to compress it on Qwen2.5-0.5B and turned the best ideas into nine algorithms (A1–A9). We then wrote a real pretrained LLM (SimpleStories-V2-1.25M) in SystemVerilog, merged the nine algorithms into it and ran them on an AMD Alveo U55C FPGA. **8-bit keys with 4-bit values (A5/A8) shrank the cache by 60% in simulation and 54.5% on the board.** It ran in exactly the same FPGA cycles as uncompressed INT16, at about 1–2% loss. 4-bit keys break exact number recall. Head-dimension reduction (PCA) failed on both platforms. A single CPU thread was still faster than our 100 MHz FPGA, so the result we can claim is memory, not speed.
 
 | | Simulation (Qwen2.5-0.5B) | Board (SimpleStories-1.25M on U55C) |
@@ -29,6 +45,7 @@ Slides: the project deck (with speaker notes) is linked from the team's submissi
 9. [Limitations and next steps](#9-limitations-and-next-steps)
 10. [Reproduce everything](#10-reproduce-everything)
 11. [Repository map](#11-repository-map)
+12. [Team biographies](#12-team-biographies)
 
 ---
 
@@ -447,3 +464,76 @@ For a new FPGA run, see the [V5 deployment guide](../../sam-ews/fpga_simplestori
 | [fpga_simplestories_kv/](../../fpga_simplestories_kv/README.md) | SimpleStories RTL, testbenches, Python reference, seven-mode results |
 | [sam-ews/](../../sam-ews/README.md) | V5 grouped U55C integration, hardware benchmark, reproduction scripts |
 | [Master spec PDF](../../KV%20Cache%20Compression%20Master%20Spec.pdf) | The experiment specification |
+
+---
+
+## 12. Team biographies
+
+### Tian Sun
+
+Tian “Sam” Sun is a Ph.D. student in Industrial Engineering at the University of Illinois Urbana-Champaign. He holds a B.S. in Statistics and an M.S. in Industrial Engineering with a concentration in Advanced Analytics. His research explores how people and AI systems make decisions together. He is also interested in optimization, quantitative research, and high-performance computing.
+
+**Project contributions**
+
+Sam integrated the team’s nine KV cache algorithms into the [SimpleStories FPGA implementation](../../sam-ews/README.md). He revised the hardware pipeline to meet timing at 100 MHz and fixed errors in attention and signed rounding. He validated the design on an AMD Alveo U55C and [compared its performance with CPU and GPU implementations](#7-board-results).
+
+[tiansun2@illinois.edu](mailto:tiansun2@illinois.edu) · [GitHub](https://github.com/tiansun2)
+
+### Ray Yang
+
+*Biography forthcoming.*
+
+<!--
+Ray Yang — replace the line above and this entire comment with your profile.
+Use the template below and aim for 80–120 words across both paragraphs.
+Update your degree, major, and school email in the Project team table as well.
+
+[Your name] is a [degree] student in [major] at the University of Illinois Urbana-Champaign. [Describe your academic background and the research or professional questions that interest you.]
+
+**Project contributions**
+
+[Describe your role, one specific problem you worked on, and the result. Link to a relevant section of this report or to your work in the repository.]
+
+[YOUR_NETID@illinois.edu](mailto:YOUR_NETID@illinois.edu) · [LinkedIn](PROFILE_URL) · [GitHub](PROFILE_URL)
+Keep only the links you want to share publicly.
+-->
+
+### Gauresh Maheshwary
+
+*Biography forthcoming.*
+
+<!--
+Gauresh Maheshwary — replace the line above and this entire comment with your profile.
+Use the template below and aim for 80–120 words across both paragraphs.
+Update your degree, major, and school email in the Project team table as well.
+
+[Your name] is a [degree] student in [major] at the University of Illinois Urbana-Champaign. [Describe your academic background and the research or professional questions that interest you.]
+
+**Project contributions**
+
+[Describe your role, one specific problem you worked on, and the result. Link to a relevant section of this report or to your work in the repository.]
+
+[YOUR_NETID@illinois.edu](mailto:YOUR_NETID@illinois.edu) · [LinkedIn](PROFILE_URL) · [GitHub](PROFILE_URL)
+Keep only the links you want to share publicly.
+-->
+
+### Aditya Saxena
+
+*Biography forthcoming.*
+
+<!--
+Aditya Saxena — replace the line above and this entire comment with your profile.
+Use the template below and aim for 80–120 words across both paragraphs.
+Update your degree, major, and school email in the Project team table as well.
+
+[Your name] is a [degree] student in [major] at the University of Illinois Urbana-Champaign. [Describe your academic background and the research or professional questions that interest you.]
+
+**Project contributions**
+
+[Describe your role, one specific problem you worked on, and the result. Link to a relevant section of this report or to your work in the repository.]
+
+[YOUR_NETID@illinois.edu](mailto:YOUR_NETID@illinois.edu) · [LinkedIn](PROFILE_URL) · [GitHub](PROFILE_URL)
+Keep only the links you want to share publicly.
+-->
+
+[Back to the project team](#project-team)
