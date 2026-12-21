@@ -514,21 +514,10 @@ Gauresh designed the [compression study](#4-simulation-results-on-qwen25-05b) on
 
 ### Aditya Saxena
 
-*Biography forthcoming.*
-
-<!--
-Aditya Saxena — replace the line above and this entire comment with your profile.
-Use the template below and aim for 80–120 words across both paragraphs.
-Update your degree, major, and school email in the Project team table as well.
-
-[Your name] is a [degree] student in [major] at the University of Illinois Urbana-Champaign. [Describe your academic background and the research or professional questions that interest you.]
+Aditya’s professional experience lies in software engineering, particularly in distributed backend systems and agentic harnesses that integrate AI with third-party applications. He also has a keen interest in derivatives markets, quantitative trading, and the underlying technology that powers electronic financial markets. Looking ahead, he hopes to explore the application of agentic AI to physical systems and robotics, particularly how autonomous agents can reason, plan, and interact with real-world environments.
 
 **Project contributions**
 
-[Describe your role, one specific problem you worked on, and the result. Link to a relevant section of this report or to your work in the repository.]
-
-[YOUR_NETID@illinois.edu](mailto:YOUR_NETID@illinois.edu) · [LinkedIn](PROFILE_URL) · [GitHub](PROFILE_URL)
-Keep only the links you want to share publicly.
--->
+Aditya contributed to the preliminary exploration of KV-cache compression techniques and software prototyping, focusing on quantization and model-quality evaluation.
 
 [Back to the project team](#project-team)
