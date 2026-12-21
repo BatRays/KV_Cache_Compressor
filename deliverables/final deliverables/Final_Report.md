@@ -502,20 +502,13 @@ Keep only the links you want to share publicly.
 
 *Biography forthcoming.*
 
-<!--
-Gauresh Maheshwary — replace the line above and this entire comment with your profile.
-Use the template below and aim for 80–120 words across both paragraphs.
-Update your degree, major, and school email in the Project team table as well.
-
-[Your name] is a [degree] student in [major] at the University of Illinois Urbana-Champaign. [Describe your academic background and the research or professional questions that interest you.]
+Gauresh Maheshwary is an undergraduate in Computer Engineering at the University of Illinois Urbana-Champaign, with minors in Mathematics and Business. He researches under Professor Xiaofei Wang, building surrogate reduced-order models (ROMs) of HVAC systems so a reinforcement learning controller can be trained on them. His interests lie in hardware-aware modeling: compact, quantized models that fit the memory and compute limits of embedded and FPGA hardware. Outside of work, he plays soccer and poker.
 
 **Project contributions**
 
-[Describe your role, one specific problem you worked on, and the result. Link to a relevant section of this report or to your work in the repository.]
+Gauresh designed the [compression study](#4-simulation-results-on-qwen25-05b) on Qwen2.5-0.5B: 27 settings across five kinds of text, grouped into the [nine algorithms](#2-the-nine-algorithms) the team built in hardware. His selection rule chose 8-bit keys and 4-bit values, cutting cache memory by 60% with at most 1% loss.
 
-[YOUR_NETID@illinois.edu](mailto:YOUR_NETID@illinois.edu) · [LinkedIn](PROFILE_URL) · [GitHub](PROFILE_URL)
-Keep only the links you want to share publicly.
--->
+[gaureshmaheshwary.com](https://gaureshmaheshwary.com) · [gauresh2@illinois.edu](mailto:gauresh2@illinois.edu) · [LinkedIn](https://www.linkedin.com/in/gaureshmaheshwary/) · [GitHub](https://github.com/gauresh2)
 
 ### Aditya Saxena
 
