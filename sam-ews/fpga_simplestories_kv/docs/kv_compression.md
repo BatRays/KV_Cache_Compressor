@@ -22,6 +22,6 @@ guide](../results/hft01_v5/data/README.md) explains how policy results are count
 The fixed-point model imports [kv_quantization.py](../python/kv_quantization.py)
 for the original cache interface. The shared RTL file list also includes
 [ss_kv_codec.sv](../rtl/kv_cache/ss_kv_codec.sv) and [ss_kv_cache.sv](../rtl/kv_cache/ss_kv_cache.sv).
-Their [original packing specification](https://github.com/BatRays/KV_Cache_Compressor/blob/27c89bab969aad19b11da086cb2b17de1a478184/fpga_simplestories_kv/docs/kv_compression.md)
+Their [original packing specification](../../../fpga_simplestories_kv/docs/kv_compression.md)
 uses a separate seven-mode numbering scheme. For example, mode 1 means INT8
 there and symmetric K4/V4 with power-of-two scales in the grouped kernel.

@@ -2,7 +2,7 @@
 
 **IE 421 · University of Illinois Urbana-Champaign · Fall 2026**
 
-[Final report](https://github.com/BatRays/KV_Cache_Compressor/blob/main/deliverables/final%20deliverables/Final_Report.md) · [Short presentation](https://github.com/BatRays/KV_Cache_Compressor/blob/main/deliverables/final%20deliverables/KV_Cache_Compression_short.pptx) · [Full presentation](https://github.com/BatRays/KV_Cache_Compressor/blob/main/deliverables/final%20deliverables/KV_Cache_Compression.pptx) · [Poster](https://github.com/BatRays/KV_Cache_Compressor/blob/main/deliverables/final%20deliverables/Poster_48x36.pptx)
+[Final report](deliverables/final%20deliverables/Final_Report.md) · [Elevator pitch (0:42, MP4)](deliverables/final%20deliverables/ie421_fall2026_grp14_45_second_demo.mp4?raw=true) · [Full demo (4:58, MP4)](deliverables/final%20deliverables/ie421_fall2026_grp14_5_min_demo.mp4?raw=true) · [Poster](deliverables/final%20deliverables/Poster_48x36.pptx)
 
 A language model stores keys and values for earlier tokens so it can use them when generating the next token. We tested how far we could compress that cache while preserving prediction quality. We evaluated 27 settings with Qwen2.5-0.5B in software and implemented SimpleStories-V2-1.25M on an AMD Alveo U55C FPGA.
 

@@ -48,5 +48,6 @@ the lane order. All 256 tested lanes then matched. V5 corrected signed
 rounding in the scalar power-of-two modes. All eight cache modes passed
 the post-synthesis test and the board checks above.
 
-The [earlier verification log](https://github.com/BatRays/KV_Cache_Compressor/blob/27c89bab969aad19b11da086cb2b17de1a478184/fpga_simplestories_kv/docs/verification.md)
-records the original seven-mode simulations and seven-prompt benchmark.
+The [seven-mode simulation tests](../../../fpga_simplestories_kv/docs/verification.md) and
+[original seven-prompt captures](../results/hft01_v5/IE421_HFT01_V5_Raw.zip) cover the earlier runs.
+See [source history](../../README.md#source-history) to read the original verification log at commit `27c89ba`.

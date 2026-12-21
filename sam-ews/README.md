@@ -58,6 +58,20 @@ the integration. The V5 tools resolve their inputs relative to this folder.
 For example, when passing `--repo` to the report tools, point it to the
 folder containing this README.
 
-The original Qwen and seven-mode RTL experiments remain in the team
-project at their original paths. For the combined layout before separation,
-see [commit 27c89ba](https://github.com/BatRays/KV_Cache_Compressor/tree/27c89bab969aad19b11da086cb2b17de1a478184).
+## Source history
+
+The team kept the original [Qwen study](../REPORT.md) and [seven-mode RTL design](../fpga_simplestories_kv/README.md) at the repository root. The V5 integration lives in this folder.
+
+| Version | Commit | What to look for |
+|---|---|---|
+| Algorithm references | `426326336142e20f9acda05136ba9372d8d19a7f` | [Gauresh’s cache algorithms](../algorithms/) |
+| V5 hardware | `57784df355aa315640956c2eb337609b815d1916` | [Board runner](fpga_simplestories_kv/python/benchmark_u55c_v5.py), [FPGA image](fpga_simplestories_kv/u55c/prebuilt/ss_llm_grouped_v5_100mhz.xclbin) and [original captures](fpga_simplestories_kv/results/hft01_v5/IE421_HFT01_V5_Raw.zip) |
+| Combined project | `27c89bab969aad19b11da086cb2b17de1a478184` | Layout before the integration moved to `sam-ews/` |
+
+In a full clone, these commands show the V5 file tree, the later combined layout and its verification log without changing your working files.
+
+```bash
+git ls-tree --name-only 57784df
+git ls-tree --name-only 27c89ba
+git show 27c89ba:fpga_simplestories_kv/docs/verification.md
+```

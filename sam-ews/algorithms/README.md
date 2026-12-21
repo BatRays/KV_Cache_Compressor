@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [FPGA mapping](../fpga_simplestories_kv/docs/u55c_deployment.md#gauresh-cache-on-the-u55c) · [Benchmark](../fpga_simplestories_kv/results/hft01_v5/README.md)
 
-[Gauresh's original modules](https://github.com/BatRays/KV_Cache_Compressor/tree/426326336142e20f9acda05136ba9372d8d19a7f/algorithms)
+[Gauresh's original modules](../../algorithms/)
 define the cache operations. The [SimpleStories adapter](../fpga_simplestories_kv/python/gauresh_cache.py)
 loads these nine files by name. It converts fixed-point KV vectors to the tensor
 interface and scales the PCA rank from 48 of 64 dimensions to 24 of 32.
@@ -22,5 +22,5 @@ for SimpleStories.
 | A9 | [Dynamic policy](alg9_dynamic_context_aware.py) | M2 or M3 from the [saved detector](../results/dynamic_algorithm.json) |
 
 The FPGA uses the committed [SimpleStories PCA basis](../fpga_simplestories_kv/weights/quant/ss_pca24.hex).
-The [original Qwen study](https://github.com/BatRays/KV_Cache_Compressor/blob/27c89bab969aad19b11da086cb2b17de1a478184/REPORT.md)
+The [original Qwen study](../../REPORT.md)
 documents how the configurations were selected.

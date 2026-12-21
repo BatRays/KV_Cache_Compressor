@@ -227,4 +227,4 @@ python scripts/reproduce.py
 | [plots](plots/) | The five figures embedded above |
 | [scripts](scripts/README.md) | Commands to verify the data, regenerate plots, rerun the local model and repeat the hardware sweep |
 
-The [V5 source snapshot](https://github.com/BatRays/KV_Cache_Compressor/tree/57784df355aa315640956c2eb337609b815d1916) uses the `ss_llm_grouped` kernel and the [SimpleStories-V2-1.25M checkpoint](https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M/tree/2f445183fbfc45753adb1f9444f81bbdddde9b84). Results here apply to this grouped implementation. The repository’s original seven-mode simulations and separate Qwen experiments use different comparisons.
+The [V5 source snapshot](../../../README.md#source-history) (commit `57784df`) uses the `ss_llm_grouped` kernel and the [SimpleStories-V2-1.25M checkpoint](https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M/tree/2f445183fbfc45753adb1f9444f81bbdddde9b84). Results here apply to this grouped implementation. The repository’s original seven-mode simulations and separate Qwen experiments use different comparisons.

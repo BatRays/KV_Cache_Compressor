@@ -61,7 +61,7 @@ The full run also regenerates the story and numeric retrieval records and recalc
 
 ## 4. Optional hardware repeat
 
-The original seven prompts came from the [V5 board runner](https://github.com/BatRays/KV_Cache_Compressor/blob/57784df355aa315640956c2eb337609b815d1916/fpga_simplestories_kv/python/benchmark_u55c_v5.py). A separate extension and recovery run produced the three longer captures. The [combined runner](board/benchmark_v5_all.py) was assembled afterwards. It passed offline checks against the saved calls. It has not been tested as a combined run on the physical board.
+The original seven prompts came from the [V5 board runner](../../../python/benchmark_u55c_v5.py). A separate extension and recovery run produced the three longer captures. The [combined runner](board/benchmark_v5_all.py) was assembled afterwards. It passed offline checks against the saved calls. It has not been tested as a combined run on the physical board.
 
 For a new run during an allocated hft01 slot, the original host program and model must be under `~/ie421-v3-100mhz/`, and the verified image must be at `~/ss_llm_grouped_v5_100mhz.xclbin`. The directory name predates V5. The runner checks the three hashes, the device address, and the idle state of the grouped kernel. A recompiled host may have a different hash. Use the original executable to reproduce this deployment.
 
