@@ -500,7 +500,7 @@ Keep only the links you want to share publicly.
 
 ### Gauresh Maheshwary
 
-<img src="images/gauresh.jpg" alt="Gauresh Maheshwary" width="150" align="right">
+<img src="gauresh.JPG" alt="Gauresh Maheshwary" width="150" align="right">
 
 Gauresh Maheshwary is an undergraduate in Computer Engineering at the University of Illinois Urbana-Champaign, with minors in Mathematics and Business. He researches under Professor Xiaofei Wang, building surrogate reduced-order models (ROMs) of HVAC systems so a reinforcement learning controller can be trained on them. His interests lie in hardware-aware modeling: compact, quantized models that fit the memory and compute limits of embedded and FPGA hardware. Outside of work, he plays soccer and poker.
 
