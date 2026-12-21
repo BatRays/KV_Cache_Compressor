@@ -483,7 +483,13 @@ Sam integrated the team’s nine KV cache algorithms into the [SimpleStories FPG
 
 ### Ray Yang
 
-*Biography forthcoming.*
+Ray Yang is an undergraduate in Electrical Engineering at the University of Illinois Urbana-Champaign, with a minor in Computer Science. His interests lie in VLSI Design, AI Accelerated Hardware, Digital Systems, and EDA. FOr fun, Ray likes to play sports such as swimming and fishing.
+Project contributions
+
+Ray designed the implementation of the Simple Stories LLM on the u55c AMD Alveo FPGA, architecting the KV Cache Module separately such that different compression algorithms could be inserted into the design.
+
+ [rayy2@illinois.edu](mailto:rayy2@illinois.edu) · [LinkedIn](https://www.linkedin.com/in/rrayy/) 
+
 
 <!--
 Ray Yang — replace the line above and this entire comment with your profile.
