@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Tian Sun (Sam) | Ph.D. in Industrial Engineering | [tiansun2@illinois.edu](mailto:tiansun2@illinois.edu) | [View bio](#tian-sun) |
 | Ray Yang | Undergraduate in Electrical and Computer Engineering | [rayy2@illinois.edu](mailto:rayy2@illinois.edu) | [View bio](#ray-yang) |
-| Gauresh Maheshwary | Undergraduate in Electrical and Computer Engineering | [gauresh2@illinois.edu](mailto:gauresh2@illinois.edu) | [View bio](#gauresh-maheshwary) |
+| Gauresh Maheshwary | Undergraduate in Computer Engineering | [gauresh2@illinois.edu](mailto:gauresh2@illinois.edu) | [View bio](#gauresh-maheshwary) |
 | Aditya Saxena | Undergraduate in Electrical and Computer Engineering | [saxena11@illinois.edu](mailto:saxena11@illinois.edu) | [View bio](#aditya-saxena) |
 
 <!-- Each teammate can replace the two dashes in their row and complete their profile in Section 12. Keep the section headings unchanged so the links work. -->
